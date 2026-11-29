@@ -15,7 +15,7 @@ const fixture={is_simulated:true,initial_capital_usd:2000,equity_usd:1996.06,cas
 function context(src,p=fixture){
  const nodes={};const ctx={paper:p,Intl,Date,Map,Set,Number,Math,console,$:id=>nodes[id]??=( {innerHTML:'',textContent:'',className:''})};
  const helpers=src.split('\n').filter(x=>/^const (esc|usd|fmt|day|signedUsd|signedPct)=/.test(x)).join('\n');
- vm.createContext(ctx);vm.runInContext(helpers+'\n'+src.slice(src.indexOf('function linePaper('),src.indexOf('async function loadPaper()')),ctx);return {ctx,nodes};
+ vm.createContext(ctx);vm.runInContext(helpers+'\n'+src.slice(src.indexOf('function linePaper('),src.indexOf('// One atomic refresh')),ctx);return {ctx,nodes};
 }
 const {ctx,nodes}=context(source);vm.runInContext('renderPaper()',ctx);
 const graph=nodes.paperGraph.innerHTML;

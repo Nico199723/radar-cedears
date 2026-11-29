@@ -503,6 +503,9 @@ def main():
     observed_at=datetime.now(timezone.utc)  # actual observation, after downloads
     state=process_intraday(state,intraday_frames,assets,macro,vixvalue,latest_day,observed_at,paper_frames)
     paper_public=intraday_summary(state)
+    # The browser accepts signals and ledger only from the same published build.
+    result["meta"]["snapshot_id"]=now.isoformat()
+    paper_public["snapshot_id"]=result["meta"]["snapshot_id"]
     result["meta"]["paper_snapshot_day"]=latest_day
     result["meta"]["paper_market_data_regressed"]=(latest_day<state["last_daily_session"])
     state_path=ROOT/".paper"/"ledger.json"
@@ -518,6 +521,7 @@ def main():
     result['meta']['charts'] = publish_charts(frames, now, ROOT/'docs'/'charts')
     from score_history import restore, update, publish
     publish(update(restore(), result), result, ROOT)
+    result['meta']['completed_at_utc']=datetime.now(timezone.utc).isoformat(timespec='seconds')
     OUT.parent.mkdir(parents=True,exist_ok=True)
     tmp=OUT.with_suffix('.json.tmp')
     tmp.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'),allow_nan=False),encoding='utf-8')
