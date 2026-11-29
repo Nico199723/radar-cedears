@@ -24,7 +24,7 @@ function boot({fail=false}={}){
  w.fetch=async url=>{if(url.startsWith('./data.json')){await dataGate;if(fail)throw new Error('red caída');return response(fixture);}
   if(url.startsWith('./paper.json'))return {ok:false,status:404};
   return new Promise(resolve=>requests.push({url,resolve}));};
- w.addEventListener('error',e=>errors.push(e.error));w.eval(source+"\nwindow.radarTest={openDetails,visibleScore,badge,scoreHistorySVG,loadScoreHistory};");
+ w.addEventListener('error',e=>errors.push(e.error));w.eval(source+"\nwindow.radarTest={openDetails,visibleScore,badge,scoreHistorySVG,loadScoreHistory,load,scheduledSlots};");
  return {dom,w,errors,requests,resolveData};
 }
 (async()=>{
@@ -94,6 +94,31 @@ function boot({fail=false}={}){
  w.radarTest.loadScoreHistory({score_history_file:'assets-AMD.json'});requests[6].resolve({ok:false,status:404});await tick();
  assert.equal(scoreHost().textContent,'Historial no disponible en este corte');
  assert(d.querySelector('[role="meter"]').getAttribute('aria-valuenow')==='10');
+ // Refresh the whole dashboard without resetting filters or mixing deployment cuts.
+ d.getElementById('detailModal').close();
+ d.getElementById('sectorFilter').value='Semiconductores';
+ d.getElementById('searchInput').value='NVDA';
+ const newer=structuredClone(fixture);newer.meta.snapshot_id='build-2';newer.assets[0].score_decision=12;
+ let paperCut='build-1',failRefresh=false;
+ w.fetch=async url=>{if(failRefresh)throw new Error('offline');return response(url.startsWith('./data.json')?newer:{snapshot_id:paperCut,is_simulated:true,initial_capital_usd:2000});};
+ await w.radarTest.load({silent:true});
+ assert.equal(d.querySelector('#assetRows tr[data-ticker="NVDA"] .score').textContent,'0');
+ assert(d.getElementById('refreshStatus').textContent.includes('cortes distintos'));
+ paperCut='build-2';await w.radarTest.load({silent:true});
+ assert.equal(d.getElementById('sectorFilter').value,'Semiconductores');
+ assert.equal(d.getElementById('searchInput').value,'NVDA');
+ assert.equal(d.querySelector('#assetRows .score').textContent,'12');
+ assert(d.getElementById('watchRows').textContent.includes('Score 12/100'));
+ assert(!d.getElementById('refreshStatus').textContent.includes('cortes distintos'));
+ failRefresh=true;await w.radarTest.load({silent:true});
+ assert.equal(d.querySelector('#assetRows .score').textContent,'12');
+ assert(d.getElementById('refreshStatus').textContent.includes('offline'));
+ assert(!d.body.classList.contains('is-loading'));
+ const slots=w.radarTest.scheduledSlots;
+ assert.equal(new Date(slots(new Date('2026-11-30T13:29:59Z')).next).toISOString(),'2026-11-30T13:30:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-30T13:30:00Z')).next).toISOString(),'2026-11-30T14:00:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-27T21:30:00Z')).next).toISOString(),'2026-11-30T13:30:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-29T15:00:00Z')).next).toISOString(),'2026-11-30T13:30:00.000Z');
  assert.deepEqual(errors,[]);dom.window.close();
  const failed=boot({fail:true});failed.resolveData();await tick();await tick();
  assert(!failed.w.document.body.classList.contains('is-loading'));

@@ -52,13 +52,14 @@ function renderHeader(){const m=dataset.meta||{};const a=dataset.assets||[];cons
  const ready=a.filter(x=>group(x.signal)==='compra').length,watch=a.filter(x=>group(x.signal)==='vigilancia').length;
  $('buyCount').textContent=ready;$('buyCaption').textContent=watch+' candidatas en vigilancia (no son compras)';$('assetCount').textContent=m.universe_size||a.length;
  $('mappedCount').textContent=(m.mapped_us||0)+' con subyacente USA candidato';$('coverageCount').textContent=generated?fmt(coverage)+'%':'Sin datos';
- $('heroLast').textContent=generated?'Último procesamiento: '+new Date(m.generated_at_ar).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}):'Pendiente de primer corte';
+ $('heroLast').textContent=generated?'Inicio del corte: '+argTime(m.generated_at_ar)+' ARG':'Pendiente de primer corte';
  const ec=m.earnings_coverage||{};$('footerSource').textContent=(m.source||'Sin fuente')+' · '+(m.generated_at_ar?'corte '+new Date(m.generated_at_ar).toLocaleString('es-AR'):'sin datos')+(ec.stocks?' · balances con fecha: '+ec.with_date+'/'+ec.stocks:'');
  $('liveIndicator').innerHTML=generated&&fresh?'<i style="background:#2bd5bc"></i>Última ejecución registrada':'<i></i>Datos pendientes';
  $('trackedCount').textContent=tracked.size;
 }
 function fillFilters(){const ss=[...new Set((dataset.assets||[]).map(x=>x.sector).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
- $('sectorFilter').innerHTML='<option value="">Todos los sectores</option>'+ss.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');}
+ const sector=$('sectorFilter').value;
+ $('sectorFilter').innerHTML='<option value="">Todos los sectores</option>'+ss.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');$('sectorFilter').value=ss.includes(sector)?sector:'';}
 function renderAssets(){const q=$('searchInput').value.toLowerCase().trim(),sector=$('sectorFilter').value,sig=$('signalFilter').value,sort=$('sortFilter').value;
  let arr=(dataset.assets||[]).filter(x=>(!q||(x.ticker||'').toLowerCase().includes(q)||(x.usa||'').toLowerCase().includes(q)||(x.sector||'').toLowerCase().includes(q))&&(!sector||x.sector===sector)&&(!sig||group(x.signal)===sig));
  const importance=x=>({compra:0,vigilancia:1,esperar:2,venta:3,sindatos:4}[group(x.signal)]??5);
@@ -371,18 +372,52 @@ function renderPaper(){
  $('paperClosed').innerHTML=closed.length?closed.map(x=>`<tr><td>${esc(x.ticker||x.usa||'—')}</td><td>${period(x.entry_date,x.exit_date)}${sub((x.holding_sessions??'—')+' ruedas')}</td>${td(qty(x.shares))}${td(money(x.cost_usd))}<td class="paper-num">${esc(money(x.exit_usd))}${sub('por acción')}</td><td class="paper-num ${color(x.pnl_usd)}">${esc(signed(x.pnl_usd))}${sub(pct(x.return_pct))}</td><td><strong>${esc(x.partial?'PARCIAL '+qty(x.exit_fraction_pct)+'%':'FINAL')}</strong>${sub(clean(x.reason))}</td></tr>`).join(''):'<tr><td colspan="7">Todavía no hubo salidas parciales ni finales simuladas.</td></tr>';
  $('paperFills').innerHTML=fills.length?fills.map(x=>`<tr><td>${date(x.timestamp||x.date)}</td><td>${esc(x.usa)}</td><td><span class="pill ${String(x.action).includes('STOP')?'down':String(x.action).startsWith('COMPRA')?'up':'hold'}">${esc(clean(x.action))}</span></td>${td(qty(x.shares))}${td(money(x.price_usd))}${td(money(x.amount_usd))}<td>${esc(clean(x.reason))}</td></tr>`).join(''):'<tr><td colspan="7">Sin operaciones: todavía no hay compras ni ventas ejecutadas en la simulación.</td></tr>';
 }
-async function loadPaper(){
- try{
-   const r=await fetch('./paper.json?refresh='+Date.now(),{cache:'no-store'});
-   if(!r.ok)throw new Error('HTTP '+r.status);
-   const j=await r.json();
-   if(j.is_simulated!==true||j.initial_capital_usd!==2000)throw new Error('Estado inválido');
-   paper=j;
- }catch(e){paper=null}
- renderPaper();
+// One atomic refresh for every view. Keep the last complete cut during deploys/errors.
+let refreshInFlight=false,lastChecked=null,refreshError='';
+const argTime=value=>new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',dateStyle:'short',timeStyle:'short'});
+function scheduledSlots(now=new Date()){
+ // Argentina uses UTC-3; cron uses the matching IANA timezone.
+ const local=new Date(now.getTime()-3*3600000),slots=[];
+ const midnight=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate())+3*3600000;
+ for(let offset=-7;offset<=7;offset++){
+  const day=new Date(midnight+offset*86400000),weekday=day.getUTCDay();
+  if(weekday===0||weekday===6)continue;
+  for(let minute=630;minute<=1110;minute+=30)slots.push(day.getTime()+minute*60000);
+ }
+ return {previous:slots.filter(t=>t<=now.getTime()).at(-1),next:slots.find(t=>t>now.getTime())};
 }
-
-async function load(){document.body.classList.add('is-loading');document.querySelector('main')?.setAttribute('aria-busy','true');dataset=baseline();let loadError=null;try{const r=await fetch('./data.json?refresh='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.assets)||!Array.isArray(j.sectors))throw new Error('Formato inválido');
+function renderRefreshStatus(){
+ const {previous,next}=scheduledSlots(),stamp=Date.parse(dataset?.meta?.generated_at_utc||'');
+ const overdue=Number.isFinite(stamp)&&stamp<previous&&Date.now()-previous>10*60000;
+ const status=$('refreshStatus');if(!status)return;
+ status.textContent=(refreshError?'No se pudo renovar: '+refreshError+'. Se conserva el último corte. ':overdue?'Corte atrasado respecto del horario previsto. ':'')+
+  (dataset?.meta?.completed_at_utc?'Procesamiento terminado: '+argTime(dataset.meta.completed_at_utc)+' ARG. ':'')+
+  (lastChecked?'Consulta web: '+argTime(lastChecked)+' ARG. ':'')+
+  'Próximo inicio previsto: '+argTime(next)+' ARG. La publicación llega al terminar; GitHub puede demorar el inicio.';
+}
+async function loadPaper(stamp=Date.now(),signal){
+ const r=await fetch('./paper.json?refresh='+stamp,{cache:'no-store',signal});
+ if(!r.ok){if(r.status===404&&!paper)return null;throw new Error('Cartera HTTP '+r.status);}
+ const j=await r.json();
+ if(j.is_simulated!==true||j.initial_capital_usd!==2000)throw new Error('Estado inválido');
+ return j;
+}
+async function load({silent=false}={}){
+ if(refreshInFlight)return;
+ refreshInFlight=true;
+ if(!dataset)dataset=baseline();
+ if(!silent){document.body.classList.add('is-loading');document.querySelector('main')?.setAttribute('aria-busy','true');}
+ let loadError=null;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+ try{
+ const requestStamp=Date.now();
+ const [j,nextPaper]=await Promise.all([
+  fetch('./data.json?refresh='+requestStamp,{cache:'no-store',signal:controller.signal}).then(async r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}),
+  loadPaper(requestStamp,controller.signal)
+ ]);
+ if(!Array.isArray(j.assets)||!Array.isArray(j.sectors))throw new Error('Formato inválido');
+ if((j.meta?.snapshot_id||nextPaper?.snapshot_id)&&j.meta?.snapshot_id!==nextPaper?.snapshot_id)throw new Error('publicación en curso: cortes distintos');
+ const changed=(j.meta?.snapshot_id||j.meta?.generated_at_utc)!==(dataset.meta?.snapshot_id||dataset.meta?.generated_at_utc);
  // Si falla GitHub Actions y el sitio quedó con datos de una ejecución vieja,
  // se BLOQUEAN las señales de compra/venta, no alcanza sólo con un aviso arriba.
  const stamp=Date.parse(j.meta?.generated_at_utc||'');
@@ -395,13 +430,22 @@ async function load(){document.body.classList.add('is-loading');document.querySe
    }
  }
  if(batchStale||j.assets.every(x=>x.data&&staleDate(x.data.date))){j.top5=[];j.rebounds=[];}
- dataset=j;}catch(e){loadError=e;}try{applyRules();fillFilters();renderHeader();renderTop5();renderAssets();renderRebounds();renderSectors();renderTracked();if(loadError){$('criticalBanner').textContent='Sin datos. Error de lectura: '+loadError.message;}}finally{document.body.classList.remove('is-loading');document.querySelector('main')?.setAttribute('aria-busy','false');}}
+ dataset=j;paper=nextPaper;refreshError='';
+ applyRules();fillFilters();renderHeader();renderTop5();renderAssets();renderRebounds();renderSectors();renderTracked();renderPaper();
+ if(changed&&selected&&$('detailModal').open)openDetails(selected.type,selected.key);
+ }catch(e){loadError=e;refreshError=e.message;
+  if(!dataset.meta?.generated_at_utc){renderHeader();renderAssets();renderPaper();$('criticalBanner').textContent='Sin datos. Error de lectura: '+loadError.message;}
+ }finally{
+  controller.abort();clearTimeout(timeout);lastChecked=new Date();refreshInFlight=false;renderRefreshStatus();
+  document.body.classList.remove('is-loading');document.querySelector('main')?.setAttribute('aria-busy','false');
+ }
+}
 for(const el of document.querySelectorAll('.tab'))el.onclick=()=>setTab(el.dataset.tab);
 for(const id of ['searchInput','sectorFilter','signalFilter','sortFilter'])$(id).addEventListener(id==='searchInput'?'input':'change',renderAssets);
 $('detailModal').addEventListener('close',()=>{chartRequest++;scoreRequest++;});
 $('modalClose').onclick=()=>$('detailModal').close();$('detailModal').addEventListener('click',e=>{if(e.target===$('detailModal'))$('detailModal').close()});
 load();
-loadPaper();
-
-// Poll the published ledger; this does not execute or accelerate backend orders.
-setInterval(()=>{if(!document.hidden&&view==='simulador')loadPaper();},120000);
+// Poll publication, not prices: this never submits or accelerates simulated orders.
+setInterval(()=>{renderRefreshStatus();if(!document.hidden)load({silent:true});},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load({silent:true});});
+window.addEventListener('online',()=>load({silent:true}));

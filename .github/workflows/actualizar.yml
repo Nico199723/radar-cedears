@@ -17,8 +17,11 @@ on:
       - "requirements.txt"
       - ".github/workflows/actualizar.yml"
   schedule:
-    # Cada 30 minutos en ventana ampliada USA (hora argentina); evitar minuto 0.
-    - cron: "17,47 10-18 * * 1-5"
+    # Inicios previstos: 10:30, 11:00, …, 18:30 ARG, lunes a viernes.
+    # GitHub puede demorarlos: el front muestra la hora real del corte.
+    - cron: "30 10-18 * * 1-5"
+      timezone: "America/Argentina/Buenos_Aires"
+    - cron: "0 11-18 * * 1-5"
       timezone: "America/Argentina/Buenos_Aires"
 
 permissions:
