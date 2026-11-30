@@ -19,10 +19,9 @@ on:
   schedule:
     # Inicios previstos: 10:30, 11:00, …, 18:30 ARG, lunes a viernes.
     # GitHub puede demorarlos: el front muestra la hora real del corte.
-    - cron: "30 10-18 * * 1-5"
-      timezone: "America/Argentina/Buenos_Aires"
-    - cron: "0 11-18 * * 1-5"
-      timezone: "America/Argentina/Buenos_Aires"
+    # UTC explícito: Argentina UTC-3. No cambia la ventana local.
+    - cron: "30 13-21 * * 1-5"
+    - cron: "0 14-21 * * 1-5"
 
 permissions:
   contents: read
@@ -66,6 +65,27 @@ jobs:
         run: python scripts/actualizar.py
         env:
           GH_ACTIONS_TOKEN: ${{ github.token }}
+      - name: Verificar y registrar el corte generado
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path("docs/data.json").read_text())
+          p=json.loads(Path("docs/paper.json").read_text())
+          assert d["meta"]["snapshot_id"] == p["snapshot_id"], "Cortes distintos"
+          print(json.dumps({
+              "snapshot_id": d["meta"]["snapshot_id"],
+              "completed_at_utc": d["meta"].get("completed_at_utc"),
+              "assets": len(d["assets"]),
+              "observed_at": p.get("observed_at"),
+              "valued_at": p.get("valued_at"),
+              "intraday_status": p.get("intraday_status"),
+              "unpriced_symbols": p.get("unpriced_symbols"),
+              "fills_count": len(p.get("fills", [])),
+              "pending_orders": len(p.get("pending_orders", [])),
+              "last_fills": p.get("fills", [])[-3:],
+          }, ensure_ascii=False))
+          PY
       - name: Guardar historial simulado entre corridas (sin commits)
         uses: actions/upload-artifact@v4
         with:
