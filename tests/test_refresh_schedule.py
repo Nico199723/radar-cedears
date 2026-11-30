@@ -10,8 +10,17 @@ class RefreshScheduleTest(unittest.TestCase):
     def test_exact_weekday_half_hours(self):
         workflow = (ROOT / '.github/workflows/actualizar.yml').read_text()
         crons = re.findall(r'cron: "([^"]+)"', workflow)
-        self.assertEqual(crons, ['30 10-18 * * 1-5', '0 11-18 * * 1-5'])
-        self.assertEqual(workflow.count('timezone: "America/Argentina/Buenos_Aires"'), 2)
+        self.assertEqual(crons, ['30 13-21 * * 1-5', '0 14-21 * * 1-5'])
+        self.assertNotIn('timezone:', workflow)
+        # Exercise the UTC -> Argentina conversion, not just literal cron strings.
+        local_minutes = []
+        for expression in crons:
+            minute, hours, dom, month, weekday = expression.split()
+            self.assertEqual((dom, month, weekday), ('*', '*', '1-5'))
+            first, last = map(int, hours.split('-'))
+            local_minutes.extend((hour - 3) * 60 + int(minute)
+                                 for hour in range(first, last + 1))
+        self.assertEqual(sorted(local_minutes), list(range(630, 1111, 30)))
         self.assertIn('Cada 30 min · 10:30–18:30 ARG · lunes a viernes',
                       (ROOT / 'docs/index.html').read_text())
 
