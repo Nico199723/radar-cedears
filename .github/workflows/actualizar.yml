@@ -17,11 +17,9 @@ on:
       - "requirements.txt"
       - ".github/workflows/actualizar.yml"
   schedule:
-    # Inicios previstos: 10:30, 11:00, …, 18:30 ARG, lunes a viernes.
-    # GitHub puede demorarlos: el front muestra la hora real del corte.
-    # UTC explícito: Argentina UTC-3. No cambia la ventana local.
-    - cron: "30 13-21 * * 1-5"
-    - cron: "0 14-21 * * 1-5"
+    # Una corrida diaria después del cierre USA: 22:00 UTC = 19:00 ARG.
+    # GitHub puede demorar el inicio; la web informa el corte real.
+    - cron: "0 22 * * 1-5"
 
 permissions:
   contents: read
@@ -78,8 +76,8 @@ jobs:
               "completed_at_utc": d["meta"].get("completed_at_utc"),
               "assets": len(d["assets"]),
               "observed_at": p.get("observed_at"),
-              "valued_at": p.get("valued_at"),
-              "intraday_status": p.get("intraday_status"),
+              "valuation_session": p.get("valuation_session"),
+              "execution_mode": p.get("execution_mode"),
               "unpriced_symbols": p.get("unpriced_symbols"),
               "fills_count": len(p.get("fills", [])),
               "pending_orders": len(p.get("pending_orders", [])),

@@ -42,7 +42,7 @@ class TrackUI(unittest.TestCase):
         self.assertIn("GH_ACTIONS_TOKEN:",self.workflow)
         self.assertIn("actions/upload-artifact@",self.workflow)
         self.assertIn("path: docs",self.workflow)
-        self.assertIn("process_ledger(state,paper_frames",self.server)
+        self.assertIn("process_daily(state,paper_frames",self.server)
         self.assertNotIn("git push",self.workflow)
 
 if __name__=="__main__":

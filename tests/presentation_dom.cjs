@@ -115,10 +115,10 @@ function boot({fail=false}={}){
  assert(d.getElementById('refreshStatus').textContent.includes('offline'));
  assert(!d.body.classList.contains('is-loading'));
  const slots=w.radarTest.scheduledSlots;
- assert.equal(new Date(slots(new Date('2026-11-30T13:29:59Z')).next).toISOString(),'2026-11-30T13:30:00.000Z');
- assert.equal(new Date(slots(new Date('2026-11-30T13:30:00Z')).next).toISOString(),'2026-11-30T14:00:00.000Z');
- assert.equal(new Date(slots(new Date('2026-11-27T21:30:00Z')).next).toISOString(),'2026-11-30T13:30:00.000Z');
- assert.equal(new Date(slots(new Date('2026-11-29T15:00:00Z')).next).toISOString(),'2026-11-30T13:30:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-30T13:29:59Z')).next).toISOString(),'2026-11-30T22:00:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-30T13:30:00Z')).next).toISOString(),'2026-11-30T22:00:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-27T22:00:00Z')).next).toISOString(),'2026-11-30T22:00:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-29T15:00:00Z')).next).toISOString(),'2026-11-30T22:00:00.000Z');
  assert.deepEqual(errors,[]);dom.window.close();
  const failed=boot({fail:true});failed.resolveData();await tick();await tick();
  assert(!failed.w.document.body.classList.contains('is-loading'));

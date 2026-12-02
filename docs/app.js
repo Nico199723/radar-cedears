@@ -267,9 +267,9 @@ if($('martinNext')){
 
 const signedUsd=v=>(v==null?'—':(Number(v)>=0?'+':'−')+usd(Math.abs(Number(v))));
 const signedPct=v=>(v==null?'—':(Number(v)>0?'+':'')+fmt(v)+'%');
-function linePaper(points, fills=[], initial=2000, intraday=false){
+function linePaper(points, fills=[], initial=2000){
  const finite=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
- const dateKey=v=>/^\d{4}-\d{2}-\d{2}/.test(String(v))?(intraday?String(v):String(v).slice(0,10)):'';
+ const dateKey=v=>/^\d{4}-\d{2}-\d{2}/.test(String(v))?String(v).slice(0,10):'';
  const byDay=new Map();
  for(const p of points||[]){const date=dateKey(p?.date);if(date&&finite(p.equity))byDay.set(date,{...p,date,equity:Number(p.equity)});}
  const a=[...byDay.values()].sort((x,y)=>x.date.localeCompare(y.date));
@@ -277,10 +277,10 @@ function linePaper(points, fills=[], initial=2000, intraday=false){
  initial=finite(initial)&&Number(initial)>0?Number(initial):2000;
  const money=(v,dec=2)=>'US$ '+Number(v).toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:dec});
  const signed=v=>(v<0?'−':v>0?'+':'')+money(Math.abs(v));
- const shortDate=s=>{if(intraday)return new Date(s).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hourCycle:'h23',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});const [y,m,d]=s.split('-');return d+'/'+m+(a[0].date.slice(0,4)!==a.at(-1).date.slice(0,4)?'/'+y.slice(2):'');};
+ const shortDate=s=>{const [y,m,d]=s.split('-');return d+'/'+m+(a[0].date.slice(0,4)!==a.at(-1).date.slice(0,4)?'/'+y.slice(2):'');};
  const eventName=v=>String(v||'').replace(/COMPRA\s+\d+\s*\/\s*\d+/gi,'COMPRA');
  const events=new Map();
- for(const f of fills||[]){const stamp=f.timestamp||f.date;const k=intraday?(a.find(p=>Date.parse(p.date)>=Date.parse(stamp))?.date||''):dateKey(f.date);if(!events.has(k))events.set(k,[]);events.get(k).push(f);}
+ for(const f of fills||[]){const k=dateKey(f.date);if(!events.has(k))events.set(k,[]);events.get(k).push(f);}
  const values=[initial,...a.map(p=>p.equity)],min=Math.min(...values),max=Math.max(...values);
  const margin=Math.max(initial*.01,(max-min)*.12,1);
  const nice=v=>{const n=10**Math.floor(Math.log10(v));return [1,2,2.5,5,10].find(k=>k*n>=v-1e-10)*n;};
@@ -299,7 +299,7 @@ function linePaper(points, fills=[], initial=2000, intraday=false){
  for(let i=0;i<5;i++){const v=lo+i*step,y=num(yy(v));svg+=`<line x1="${L}" y1="${y}" x2="${R}" y2="${y}" stroke="#2a3b50"/><text x="${L-12}" y="${num(yy(v)+4)}" text-anchor="end" fill="#9eb4c9" font-size="12">${esc(money(v,dec))}</text>`;}
  const ticks=new Set(Array.from({length:Math.min(7,a.length)},(_,i)=>Math.round(i*(a.length-1)/(Math.min(7,a.length)-1))));
  for(const i of ticks){svg+=`<line x1="${num(xx(i))}" y1="${B}" x2="${num(xx(i))}" y2="${B+6}" stroke="#76899d"/><text x="${num(xx(i))}" y="${B+25}" text-anchor="middle" fill="#9eb4c9" font-size="12">${esc(shortDate(a[i].date))}</text>`;}
- svg+=`<text x="${(L+R)/2}" y="310" text-anchor="middle" fill="#b7cbdc" font-size="13">${intraday?'Fecha y hora ARG':'Rueda (fecha)'}</text><line x1="${L}" y1="${num(yy(initial))}" x2="${R}" y2="${num(yy(initial))}" stroke="#b9c8d6" stroke-dasharray="6 5"/><text x="${L+8}" y="${num(yy(initial)-12)}" fill="#d4e0eb" font-size="12">${esc('Capital inicial '+money(initial))}</text>`;
+ svg+=`<text x="${(L+R)/2}" y="310" text-anchor="middle" fill="#b7cbdc" font-size="13">Rueda (fecha)</text><line x1="${L}" y1="${num(yy(initial))}" x2="${R}" y2="${num(yy(initial))}" stroke="#b9c8d6" stroke-dasharray="6 5"/><text x="${L+8}" y="${num(yy(initial)-12)}" fill="#d4e0eb" font-size="12">${esc('Capital inicial '+money(initial))}</text>`;
  const segment=(x1,y1,x2,y2,color)=>`<path d="M${num(x1)} ${num(yy(y1))} L${num(x2)} ${num(yy(y2))}" stroke="${color}" stroke-width="2.8" fill="none"/>`;
  for(let i=1;i<a.length;i++){
    const v=a[i-1].equity,w=a[i].equity,x=xx(i-1),z=xx(i);
@@ -341,8 +341,8 @@ function renderPaper(){
  const result=equity===null?null:equity-initial, n=Number(p.closed_count)||0, partial=Number(p.partial_exit_count)||0;
  const outdated=Date.now()-Date.parse((p.last_closed_session||'')+'T23:59:59Z')>6*86400000;
  root.className='paper-status'+(outdated?' paper-warn':'');
- root.textContent=(outdated?'Registro con último cierre antiguo. ':'')+(p.execution_mode?'Cartera 100% ficticia · señal diaria, ejecución en vela posterior de 15m · '+p.intraday_status+(p.unpriced_symbols?.length?' · Valuaciones pendientes: '+p.unpriced_symbols.join(', '):''):'Cartera 100% ficticia · se ejecuta al OPEN siguiente · no son órdenes reales');
- $('paperCut').textContent=p.execution_mode?'Última valuación: '+(p.valued_at?new Date(p.valued_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hourCycle:'h23'}):'pendiente de la próxima vela completa')+' · Hora ARG':'Última rueda registrada: '+day(p.last_closed_session);
+ root.textContent=(outdated?'Registro con último cierre antiguo. ':'')+'Cartera 100% ficticia · seguimiento diario · se ejecuta al OPEN siguiente · no son órdenes reales'+(p.unpriced_symbols?.length?' · Valuaciones pendientes: '+p.unpriced_symbols.join(', '):'');
+ $('paperCut').textContent='Última rueda registrada: '+day(p.last_closed_session);
  $('paperEquity').textContent=money(equity);$('paperEquitySub').textContent='Capital inicial '+money(initial);
  $('paperCash').textContent=money(cash);$('paperCashSub').textContent=(equity>0?fmt(ratio(cash,equity))+'%':'—')+' del patrimonio';
  $('paperInvested').textContent=money(invested);$('paperInvestedSub').textContent=pos.length+' posiciones · '+(equity>0?fmt(ratio(invested,equity))+'%':'—')+' del patrimonio';
@@ -352,7 +352,7 @@ function renderPaper(){
  $('paperTradesSub').textContent=n>=10&&valid(p.win_rate_pct)?'Acierto '+fmt(p.win_rate_pct)+'%':'sin dato útil todavía (hay '+n+' de 10)';
  $('paperDD').textContent=pct(p.max_drawdown_pct);
  $('paperGraph').innerHTML=linePaper(p.equity_history||[],p.fills||[],initial);
- if($('paperIntradayGraph'))$('paperIntradayGraph').innerHTML=p.execution_mode?'<h3>Seguimiento intradiario de la misma cartera</h3>'+linePaper(p.intraday_equity||[],p.fills||[],initial,true):'';
+ if($('paperIntradayGraph')){$('paperIntradayGraph').innerHTML='';$('paperIntradayGraph').hidden=true;}
  const waiting=p.pending_orders||[];
  $('paperPending').innerHTML=waiting.length?waiting.map(x=>{
    let action;
@@ -382,7 +382,7 @@ function scheduledSlots(now=new Date()){
  for(let offset=-7;offset<=7;offset++){
   const day=new Date(midnight+offset*86400000),weekday=day.getUTCDay();
   if(weekday===0||weekday===6)continue;
-  for(let minute=630;minute<=1110;minute+=30)slots.push(day.getTime()+minute*60000);
+  slots.push(day.getTime()+19*3600000);
  }
  return {previous:slots.filter(t=>t<=now.getTime()).at(-1),next:slots.find(t=>t>now.getTime())};
 }
