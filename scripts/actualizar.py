@@ -494,20 +494,15 @@ def main():
     paper_frames={sym:last_complete_daily(frame,now) for sym,frame in frames.items()}
     latest_day=spy["date"]
     state=load_or_initialize(latest_day,now.isoformat(timespec="seconds"))
-    from paper_intraday import download, symbols_for, process as process_intraday, summary as intraday_summary
-    # Complete old daily work before the one-time migration; never replay it after migration.
-    if not state.get('execution_mode'):
-        state=process_ledger(state,paper_frames,assets,macro,vixvalue,latest_day)
-        public_summary(state,paper_frames)  # retain last verified daily marks
-    intraday_frames=download(symbols_for(state,assets))
-    observed_at=datetime.now(timezone.utc)  # actual observation, after downloads
-    state=process_intraday(state,intraday_frames,assets,macro,vixvalue,latest_day,observed_at,paper_frames)
-    paper_public=intraday_summary(state)
+    from paper_daily import process as process_daily, summary as daily_summary
+    state=process_daily(state,paper_frames,assets,macro,vixvalue,latest_day,
+                        datetime.now(timezone.utc).isoformat())
+    paper_public=daily_summary(state,paper_frames)
     # The browser accepts signals and ledger only from the same published build.
     result["meta"]["snapshot_id"]=now.isoformat()
     paper_public["snapshot_id"]=result["meta"]["snapshot_id"]
     result["meta"]["paper_snapshot_day"]=latest_day
-    result["meta"]["paper_market_data_regressed"]=(latest_day<state["last_daily_session"])
+    result["meta"]["paper_market_data_regressed"]=(latest_day<state["last_session"])
     state_path=ROOT/".paper"/"ledger.json"
     state_path.parent.mkdir(parents=True,exist_ok=True)
     state_tmp=state_path.with_suffix(".json.tmp")
