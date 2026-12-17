@@ -74,7 +74,7 @@ class DailyMigrationTests(unittest.TestCase):
         self.assertEqual(p["valuation_session"], "2026-12-02")
         self.assertEqual(p["fills"], s["fills"])
 
-    def test_production_does_not_download_intraday_bars(self):
+    def test_production_uses_one_portfolio(self):
         source = (Path(__file__).resolve().parents[1] / "scripts/actualizar.py").read_text()
         self.assertNotIn("from paper_intraday import", source)
-        self.assertIn("process_daily(state,paper_frames", source)
+        self.assertIn("cartera.process(state,valid", source)

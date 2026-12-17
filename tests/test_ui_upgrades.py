@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from actualizar import ENABLE_CAUTION_ENTRIES
+from legacy_v2 import ENABLE_CAUTION_ENTRIES
 
 
 class UIUpgradeTests(unittest.TestCase):
@@ -34,19 +34,14 @@ class UIUpgradeTests(unittest.TestCase):
         self.assertIn("j.top5=[];",self.js)
         self.assertIn("const batchStale=",self.js)
 
-    def test_macro_exception_enabled_with_risk_controls(self):
-        self.assertTrue(ENABLE_CAUTION_ENTRIES)
-        self.assertIn("risk_policy(macro,vixvalue)",self.updater)
-        self.assertIn("COMPRA CON PRECAUCIÓN",self.html)
-        # The value is now bound to backend rules; keep the current fallback.
-        self.assertIn('data-rule="policy_prudent.reserve_pct">70</span>%',self.html)
-        self.assertIn("if ENABLE_CAUTION_ENTRIES and val:",self.updater)
-        self.assertIn("cautious_signal",self.updater)
+    def test_macro_risk_is_passed_to_portfolio_only(self):
+        self.assertIn("macro=macro_policy",self.updater)
+        self.assertIn('result["macro"]["factor"]',self.updater)
+        self.assertNotIn("cautious_signal",self.updater)
 
-    def test_volume_rank_not_replaces_legacy_signal_score(self):
-        self.assertIn('result["rank_score"] = ranking_stock_21(result) if is_stock else ranking_score(result)',self.updater)
-        self.assertIn('sc,rsiD,macdD=row["score"]',self.updater)
-
+    def test_single_score(self):
+        self.assertIn('d.pop("score")',self.updater)
+        self.assertNotIn("rank_score",self.updater)
 
 if __name__=="__main__":
     unittest.main()

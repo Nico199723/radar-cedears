@@ -61,7 +61,7 @@ class ChartDataTests(unittest.TestCase):
         pd.testing.assert_frame_equal(f,before)
 
     def test_rules_are_the_existing_engine_constants(self):
-        from actualizar import presentation_rules
+        from legacy_v2 import presentation_rules
         from radar_features import MIN_OPTION_SCORE, risk_policy
         from decision_engine import BUY_FLOOR, PRIORITY_FLOOR
         rules=presentation_rules()

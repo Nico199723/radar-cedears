@@ -51,7 +51,7 @@ class UnifiedProductionTests(unittest.TestCase):
         b["data"]["macd_hist_d"]=None
         self.assertFalse(evaluate_entry(b,"FAVORABLE",18)[0])
         self.assertEqual(decide(b["data"],"FAVORABLE",18,True).signal,
-                         "SCORE ALTO · VETADO")
+                         "HOLD / ESPERAR")
         self.assertEqual(audit_consistency([a]),[])
         self.assertEqual(audit_consistency([b]),[])
 
@@ -76,11 +76,10 @@ class UnifiedProductionTests(unittest.TestCase):
 
     def test_main_generated_data_audited_before_writing(self):
         script=(ROOT/"scripts/actualizar.py").read_text(encoding="utf-8")
-        self.assertIn("selection=ranked_watchlist(assets)",script)
-        self.assertIn("production_violations=audit_consistency(",script)
         self.assertIn("if production_violations:",script)
-        self.assertIn("'decision_mode':'UNIFIED ACTIVE",script)
-        self.assertIn("'rules_version':DECISION_RULES_VERSION",script)
+        self.assertLess(script.index("if production_violations:"),script.index("write_json(OUT"))
+        self.assertIn('rules_version=CFG["rules_version"]',script)
+        self.assertNotIn("decision_engine",script)
 
 if __name__=="__main__":
     unittest.main()

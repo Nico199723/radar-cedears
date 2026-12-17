@@ -78,10 +78,10 @@ class ReboundTests(unittest.TestCase):
         extended=pd.concat([f,future])
         self.assertEqual(indicators(extended.iloc[:-1]),current)
 
-    def test_first_8_only_and_no_trend_contamination(self):
+    def test_integrated_rebounds_separate_from_historical_parameters(self):
         a=(ROOT/"scripts/actualizar.py").read_text()
-        self.assertIn("'rebounds':rebounds",a)
-        self.assertIn("'paper_rebound':False",a)
+        self.assertIn('a["data"]["rebound"]',a)
+        self.assertNotIn("from rebound import",a)
         self.assertFalse(PAPER_REBOUND)
         self.assertEqual(PARAMS.max_rows,8)
         self.assertEqual(PARAMS.time_stop_sessions,7)
