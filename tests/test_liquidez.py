@@ -115,6 +115,21 @@ class ModelTests(unittest.TestCase):
 
 
 class PipelineTests(unittest.TestCase):
+    @patch.dict("os.environ", {"FRED_API_KEY": ""})
+    def test_fred_vintage_and_treasury_fallback(self):
+        raw = "observation_date,WALCL_20261216\n2026-12-02,123\n2026-12-09,456"
+        with patch.object(sources, "fetch", side_effect=[TimeoutError(), raw]):
+            s, meta = sources.fred("WALCL", "2026-12-06", "2026-12-16")
+        self.assertEqual(s.tolist(), [456])
+        self.assertIn("ALFRED", meta["source"])
+        xml = """<feed xmlns:m="urn:test"><m:properties><NEW_DATE>2026-12-16T00:00:00</NEW_DATE>
+            <BC_3MONTH>4.1</BC_3MONTH><BC_2YEAR>4.2</BC_2YEAR><BC_5YEAR>4.3</BC_5YEAR>
+            <BC_10YEAR>4.4</BC_10YEAR><BC_30YEAR>4.5</BC_30YEAR></m:properties></feed>"""
+        with patch.object(sources, "fetch", side_effect=[TimeoutError(), TimeoutError(), xml]):
+            s, meta = sources.fred("DGS10", "2026-01-01", "2026-12-16")
+        self.assertEqual(s.tolist(), [4.4])
+        self.assertIn("Tesoro", meta["source"])
+
     def test_daily_candle_time_does_not_replace_quote_time(self):
         price = {"meta":{"symbol":"DX-Y.NYB", "regularMarketPrice":101.5,
                          "regularMarketTime":int(NOW.timestamp())},

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from math import isfinite
-from statistics import NormalDist, mean
+from statistics import NormalDist
 
 import pandas as pd
 

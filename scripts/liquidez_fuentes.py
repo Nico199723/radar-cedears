@@ -7,7 +7,10 @@ import json
 import math
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime
+from functools import lru_cache
+from threading import Lock
+from xml.etree import ElementTree
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
@@ -26,15 +29,15 @@ MODEL = (*DAILY, *WEEKLY, *MONTHLY, *FX, "^MOVE")
 NY = ZoneInfo("America/New_York")
 
 
-def fetch(url, **params):
+def fetch(url, *, timeout=12, attempts=2, **params):
     request = Request(url + ("?" + urlencode(params) if params else ""),
                       headers={"User-Agent": "Mozilla/5.0 (compatible; RadarCEDEARs/1.0)"})
-    for attempt in range(2):
+    for attempt in range(attempts):
         try:
-            with urlopen(request, timeout=12) as response:
+            with urlopen(request, timeout=timeout) as response:
                 return response.read().decode("utf-8-sig")
         except OSError:
-            if attempt:
+            if attempt+1 >= attempts:
                 raise
             time.sleep(1)
 
@@ -56,23 +59,57 @@ def series(rows, *, monthly=False, scale=1):
     return pd.Series(items, dtype=float).sort_index()
 
 
+TREASURY_LOCK = Lock()
+
+
+@lru_cache(maxsize=2)
+def treasury(start, end):
+    """Las mismas tasas par del Tesoro cuando FRED no entrega las DGS."""
+    fields = dict(zip(RATES, ("BC_3MONTH", "BC_2YEAR", "BC_5YEAR", "BC_10YEAR", "BC_30YEAR")))
+    result = {k: [] for k in RATES}
+    for year in range(int(start[:4]), int(end[:4])+1):
+        xml = fetch("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml",
+                    data="daily_treasury_yield_curve", field_tdr_date_value=year)
+        for row in ElementTree.fromstring(xml).findall(".//{*}properties"):
+            values = {el.tag.split("}")[-1]: el.text for el in row}
+            d = values["NEW_DATE"][:10]
+            for k, v in fields.items():
+                if start <= d <= end and values.get(v):
+                    result[k].append((d, values[v]))
+    return {k: series(rows) for k, rows in result.items()}
+
+
 def fred(name, start, end):
     key = os.environ.get("FRED_API_KEY", "").strip()
     if key:
         try:
             raw = json.loads(fetch("https://api.stlouisfed.org/fred/series/observations",
-                                   series_id=name, api_key=key, file_type="json",
+                                   series_id=name, api_key=key, file_type="json", timeout=8, attempts=1,
                                    observation_start=start, observation_end=end))
             s = series((r["date"], r["value"]) for r in raw["observations"])
             return s, {"source": "FRED · API"}
         except (OSError, ValueError, KeyError, TypeError):
             # No registrar la URL de una excepción porque podría contener la clave.
             pass
-    raw = fetch("https://fred.stlouisfed.org/graph/fredgraph.csv",
-                id=name, cosd=start, coed=end)
-    rows = csv.DictReader(io.StringIO(raw))
-    return series((r.get("observation_date") or r["DATE"], r[name]) for r in rows), {
-        "source": "FRED · CSV", "fallback": bool(key)}
+    for host, label in (("fred", "FRED · CSV"), ("alfred", "ALFRED · CSV")):
+        params = {"id": name}
+        if host == "alfred":
+            params["vintage_date"] = str(pd.Timestamp.now(tz=NY).date())
+        try:
+            raw = fetch(f"https://{host}.stlouisfed.org/graph/{host}graph.csv",
+                        timeout=7, attempts=1, **params)
+            rows = csv.DictReader(io.StringIO(raw))
+            column = next(k for k in rows.fieldnames if k == name or k.startswith(name+"_"))
+            s = series((r.get("observation_date") or r["DATE"], r[column]) for r in rows)
+            s = s.loc[start:end]
+            if not s.empty:
+                return s, {"source": label, "fallback": bool(key) or host == "alfred"}
+        except (OSError, ValueError, TypeError, KeyError, StopIteration):
+            continue
+    if name in RATES:
+        with TREASURY_LOCK:
+            return treasury(start, end)[name], {"source": "Tesoro de EE. UU. · XML", "fallback": True}
+    raise ValueError("sin observaciones de FRED o ALFRED")
 
 
 def m2_foreign(name, start):

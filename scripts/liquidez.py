@@ -7,7 +7,6 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -56,7 +55,7 @@ def run(root=ROOT, now=None, offline=False):
             return None, {"failed": True, "reason": type(err).__name__}
 
     names = (*MODEL, *RATES, "DX-Y.NYB", "SPY", *ETFS)
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(6) as pool:
         for name, (s, info) in zip(names, pool.map(get, names)):
             if s is not None:
                 inputs[name] = s
@@ -97,8 +96,11 @@ def run(root=ROOT, now=None, offline=False):
             failed.append(name)
             if name in last.get("values", {}):
                 rs[name] = last["values"][name]
-    publish("fuerza", ["SPY", *ETFS] if len(failed) == len(ETFS) else ["SPY"],
-            lambda: {"date": str(inputs["SPY"].index[-1].date()), "values": rs}, failed)
+    def strength():
+        if len(failed) == len(ETFS):
+            raise ValueError("sin cierres relativos")
+        return {"date": str(inputs["SPY"].index[-1].date()), "values": rs}
+    publish("fuerza", ["SPY"], strength, failed)
     publish("agenda", [], lambda: agenda(root/"data/agenda.json", today.date(), model, cfg),
             ["puntaje"] if status["modules"]["liquidez"]["stale"] else [])
     publish("bonos_ia", [], lambda: bonds(root/"data/bonos_ia.csv", today.date(), cfg))
