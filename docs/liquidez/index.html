@@ -41,7 +41,22 @@
     <section id="agenda" class="panel" aria-label="Agenda de liquidez"></section>
     <section id="curvas" class="panel" aria-label="Curvas del Tesoro"></section>
   </div>
-  <section id="bonos" class="panel" aria-label="Crédito ligado a IA"></section>
+  <section id="bonos" class="panel" aria-labelledby="bondTitle">
+    <div class="head">
+      <h2 id="bondTitle">Spreads HY ligados a IA</h2>
+      <span class="meta">Fuera del puntaje de liquidez</span>
+    </div>
+    <div class="bondSource">
+      <div>
+        <small>Referencia externa · BondTerminal</small>
+        <h3>BT AI Infra Spread Index</h3>
+        <p>Mediana de los spreads por emisor frente al Tesoro de EE. UU. Consultá la fecha del último cierre y el detalle por bono.</p>
+      </div>
+      <a href="https://bondterminal.com/ai-infra-spread" target="_blank" rel="noopener noreferrer"
+         aria-label="Abrir BondTerminal en una nueva pestaña">Abrir BondTerminal <span aria-hidden="true">↗</span></a>
+    </div>
+    <div id="bondBasket"></div>
+  </section>
 </main>
 <footer class="shell"><span>Radar CEDEARs · Contexto de mercado. No constituye una recomendación de inversión.</span><a href="#nivel">Volver arriba ↑</a></footer>
 </body>

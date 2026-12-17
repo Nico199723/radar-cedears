@@ -69,13 +69,25 @@ La carga inicial se apoya en el [calendario de la Fed](https://www.federalreserv
 
 ## Bonos
 
-No se verificó una API gratuita que entregue los spreads comparables de los 24 títulos de [FINRA TRACE](https://www.finra.org/finra-data/fixed-income). La plantilla replica las etiquetas de la captura. Son rótulos de trabajo, sin identificación por CUSIP verificada. Contrastá emisor, cupón y vencimiento antes de ingresar los valores. No se infieren spreads de precios sueltos ni se usan las cifras de la imagen.
+En [Bonos IA](https://nico199723.github.io/radar-cedears/liquidez/#bonos) el botón **Abrir BondTerminal** lleva al [BT AI Infra Spread Index](https://bondterminal.com/ai-infra-spread) en otra pestaña. La fecha de cierre y los spreads externos se consultan allá. El radar no descarga ni republica esos valores. El enlace funciona incluso cuando falta el JSON de la canasta.
+
+BondTerminal [promedia los spreads de cada emisor y toma la mediana entre emisores](https://bondterminal.com/methodology/ai-infra-spread). Su universo puede cambiar. El radar mantiene una canasta fija de 24 bonos con promedios simples por título. Las dos medidas quedan fuera del puntaje de liquidez y se consultan por separado.
+
+### Carga manual de la canasta
+
+Antes del primer corte podés desplegar los seis grupos. Las tarjetas, la tabla y las barras aparecen al cargar datos. Verificá el emisor, la serie, el cupón y el vencimiento de cada bono. Por ejemplo, [Black Pearl Compute 6,125 % con vencimiento en febrero de 2031](https://www.sec.gov/Archives/edgar/data/1089951/000094040026035732/primary_doc.xml) figura como `BLKPRL`. Cargá únicamente cifras que puedas publicar en un sitio abierto.
 
 1. Abrí [data/bonos_ia.csv](data/bonos_ia.csv) y tocá el lápiz. Mantené los encabezados, seis grupos y 24 nombres únicos. Se puede corregir un rótulo manteniendo el grupo.
 2. Dejá `fecha_base` en 2026-09-28 y completá `base_pb` una vez. Para cambiar el período de referencia actualizá también `bond_base` en la configuración.
 3. Cargá `fecha_previa`, `previo_pb`, `fecha_corte` y `ultimo_pb`. Usá fechas AAAA-MM-DD iguales para toda la canasta. Los spreads van en puntos básicos con punto decimal, sin símbolo ni separador de miles. Usá la misma curva, convención de spread y hora de corte en cada comparación.
 4. En `opero` poné `si`, `no` o dejalo vacío si no lo sabés. Ante falta de precio dejá la celda vacía. Si reportás un precio arrastrado, indicá `no` y repetí el spread anterior. Un 0 en el cambio puede ser falta de negociación.
 5. Guardá el CSV en UTF-8 separado por comas y confirmá el cambio. Para el próximo corte mové fecha y spread actuales a las columnas previas y cargá los nuevos. Los promedios son simples, sin ponderar por monto o plazo. Cada cambio usa únicamente pares comparables. Una edición inválida conserva el último corte y marca la incidencia.
+
+### Viabilidad de una serie propia · 17 de diciembre de 2026
+
+La [curva diaria del Tesoro](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed) permite interpolar una referencia por plazo. Falta una fuente diaria por emisión con cobertura de los 24 títulos y permiso de publicación. El [catálogo público de FINRA](https://developer.finra.org/catalog) ofrece estadísticas agregadas de deuda corporativa y 144A. El [archivo de operaciones de cierre de TRACE](https://www.finra.org/rules-guidance/rulebooks/finra-rules/7730) es arancelado. [OHLC](https://ohlc.io/docs/bond-yields) reserva la serie de bonos para planes comerciales. Los [términos de BondTerminal](https://bondterminal.com/terms) limitan la exhibición de datos de la API.
+
+Para investigar una frecuencia menor se pueden cruzar las [tenencias N-PORT de la SEC](https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets) por identificador y fecha de cartera. La SEC actualiza el conjunto público trimestralmente. El cociente entre valuación y nominal da una referencia del fondo, distinta del precio operado. Antes de calcular un spread habría que validar intereses corridos, amortizaciones, rescates y la curva del mismo día. Ese análisis se mantendría separado de los cierres diarios de TRACE.
 
 ## Verificación local
 

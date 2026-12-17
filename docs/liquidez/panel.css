@@ -142,10 +142,23 @@ tbody tr:hover{background:#ffffff04}
 .tables{align-items:start}
 .event summary{font-size:11px;padding:3px 0;color:var(--muted)}
 .event details[open] small{max-width:32em}
+.bondSource{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;
+  background:linear-gradient(108deg,#17372e,#132921);border:1px solid #30584c;border-radius:12px;margin-bottom:22px}
+.bondSource small{color:var(--green);margin:0 0 4px}
+.bondSource p{font-size:14px;color:#b7cdc5;max-width:74ch;margin-top:5px}
+.bondSource a{display:flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap;
+  background:var(--green);color:#09241c;padding:10px 16px;min-height:44px;border-radius:8px;font-size:14px;font-weight:700}
+.bondSource a:hover{background:#90ebd1}
+.bondSource a span{font-size:17px}
+#bondBasket .head{margin-bottom:12px;gap:6px 14px}
 #bonos .stat strong{font-size:clamp(17px,1.4vw,21px)}
 #bonos tbody tr:last-child{font-weight:bold;background:#ffffff05}
 #bonos th small{display:inline;color:var(--muted)}
 #bonos details{border-top:1px solid var(--edge);padding-top:14px}
+.bondList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));gap:0 16px}
+.bondList .bondGroup{display:flex;flex-wrap:wrap;gap:6px}
+.bondList small{width:100%}
+.bondList .bond{display:block;border-radius:5px;padding:5px 8px;background:#ffffff08}
 #bonos table{min-width:710px}
 #bonos th:first-child{padding-left:6px}
 .dot{border-radius:2px}
@@ -236,6 +249,7 @@ footer a{white-space:nowrap}
   #agenda tr td:nth-child(3):before{content:"Liquidez neta USD"}
   #agenda tr td:nth-child(4):before{content:"Score si se cumple"}
   .curvekey{font-size:11px;gap:10px}
+  .bondSource{align-items:stretch;flex-direction:column;padding:14px;gap:14px}
   .bond{grid-template-columns:1fr 75px 75px;font-size:11px;gap:6px}
   .bondTracks{grid-column:1/-1;grid-row:2}
   .bondGroup{margin-top:15px}
