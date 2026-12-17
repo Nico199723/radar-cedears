@@ -84,13 +84,13 @@ def fred(name, start, end):
     if key:
         try:
             raw = json.loads(fetch("https://api.stlouisfed.org/fred/series/observations",
-                                   series_id=name, api_key=key, file_type="json", timeout=8, attempts=1,
+                                   series_id=name, api_key=key, file_type="json", timeout=10, attempts=2,
                                    observation_start=start, observation_end=end))
             s = series((r["date"], r["value"]) for r in raw["observations"])
             return s, {"source": "FRED · API"}
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError) as err:
             # No registrar la URL de una excepción porque podría contener la clave.
-            pass
+            print("::warning::FRED API", name, type(err).__name__, getattr(err, "code", ""))
     for host, label in (("fred", "FRED · CSV"), ("alfred", "ALFRED · CSV")):
         params = {"id": name}
         if host == "alfred":
@@ -225,6 +225,8 @@ def max_age(name):
         return 88  # se fecha el primer día del mes informado
     if name in WEEKLY:
         return 17
+    if name == "DTWEXBGS":
+        return 11  # H.10 publica el lunes los datos de la semana previa.
     return 6 if name not in YAHOO else 4
 
 

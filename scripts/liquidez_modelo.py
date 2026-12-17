@@ -6,7 +6,7 @@ from statistics import NormalDist
 
 import pandas as pd
 
-from liquidez_fuentes import FX, MONTHLY, RATES
+from liquidez_fuentes import FX, MONTHLY, RATES, max_age
 
 NORMAL = NormalDist()
 NAMES = {
@@ -86,7 +86,7 @@ def inputs(data, dates):
     for k in ("WALCL", "WTREGEN", "WRESBAL", "TLAACBW027SBOG", "STLFSI4", "NFCI"):
         frame[k] = asof(data[k], dates, 17)
     for k in ("RRPONTSYD", "DTWEXBGS", "BAMLH0A0HYM2", "VIXCLS", "^MOVE"):
-        frame[k] = asof(data[k], dates, 6)
+        frame[k] = asof(data[k], dates, max_age(k))
     for out, a, b in (("ccc", "BAMLH0A3HYC", "BAMLH0A1HYBB"), ("sofr", "SOFR", "IORB")):
         frame[out] = asof((data[a]-data[b]).dropna() * 100, dates, 6)
     frame["reserves"] = frame.WRESBAL / 1000
