@@ -274,7 +274,7 @@ def summary(s,frames,live_day=None,cfg=CFG):
         if x["kind"]=="anterior":
             x.update(action="COMPRA" if x["action"].startswith("COMPRA") else "VENTA", reason="Versión anterior")
     latest=curve[-1]
-    return dict(initial_capital=start,cash=s["cash"],equity=total,positions=pos,fills=fills,
+    return dict(is_simulated=True,initial_capital=start,cash=s["cash"],equity=total,positions=pos,fills=fills,
          closed_trades=trades,pending_orders=s["orders"],equity_history=curve,
          observed_at=s["observed_at"],valuation_session=s["last_session"],execution_mode=s["execution_mode"],
          last_session=s["last_session"],unpriced_symbols=[p["usa"] for p in pos if p["last_mark_day"]<(live_day or s["last_session"])],

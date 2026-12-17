@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from actualizar import get_prices, last_complete_daily
+from legacy_v2 import get_prices, last_complete_daily
 from backtest import close_time, macro_history, normalize
 from decision_engine import decide as former, BUY_SIGNALS
-from actualizar import compute as baseline
+from legacy_v2 import compute as baseline
 from espectro import CFG, costs, indicators
 from medicion import events, summarize
 

@@ -29,3 +29,26 @@ jobs:
           name: comparacion-v3
           path: comparacion-v3.json
           retention-days: 30
+  cobertura:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Medir fuentes y verificar contrato en un checkout descartable
+        run: |
+          python scripts/actualizar.py --preview
+          python - <<'PY'
+          import json
+          d=json.load(open("docs/data.json"))
+          p=json.load(open("docs/paper.json"))
+          assert d["meta"]["snapshot_id"]==p["snapshot_id"] and p["is_simulated"]
+          print(d["meta"]["sources"],d["top5"],len(d["rebounds"]))
+          assert d["meta"]["production_consistency_count"]==0
+          PY

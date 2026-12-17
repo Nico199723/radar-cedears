@@ -133,7 +133,7 @@ def decide(row:dict|None, macro:str, vix:float|None,
          macd is not None and macd<0 and rsi is not None and rsi<48)):
         return Decision("REDUCIR / EVITAR","down",score,veto,"",macro,("Deterioro técnico; priorizar reducción",))
     if veto:
-        signal="SCORE ALTO · VETADO" if score>=BUY_FLOOR else "HOLD / ESPERAR"
+        signal="HOLD / ESPERAR"
         return Decision(signal,"hold",score,veto,"",macro,
                         ("Score alto no habilita compra frente a veto: "+", ".join(veto),))
     if score<BUY_FLOOR:
@@ -182,8 +182,6 @@ def audit_consistency(assets:list[dict], *, require_score:bool=True)->list[dict]
                                "vetoes":list(vetoes)})
         if score is not None and score>=BUY_FLOOR and vetoes and is_opportunity(signal):
             violations.append({"ticker":ticker,"reason":"high_score_veto_marked_opportunity"})
-        if signal=="SCORE ALTO · VETADO" and not vetoes:
-            violations.append({"ticker":ticker,"reason":"veto_label_without_veto"})
         expected=data.get("rank_score")
         if score is not None and expected is not None and abs(float(score)-float(expected))>.011:
             violations.append({"ticker":ticker,"reason":"display_vs_decision_mismatch"})

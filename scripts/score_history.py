@@ -62,8 +62,6 @@ def update(state, dataset):
             fresh = data.get('date') == latest
             date.fromisoformat(session)
             score = row.get('score_decision')
-            if score is None:
-                score = data.get('rank_score')
             if not fresh or isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score) or not 0 <= score <= 100:
                 score = None
             point = {'date': session, 'score': score, 'version': version,
