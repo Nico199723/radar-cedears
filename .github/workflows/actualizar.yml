@@ -13,6 +13,7 @@ on:
     paths:
       - "docs/**"
       - "config/**"
+      - "data/**"
       - "scripts/**"
       - "requirements.txt"
       - ".github/workflows/actualizar.yml"
@@ -98,6 +99,22 @@ jobs:
           path: .scores/score-history.json
           retention-days: 90
           if-no-files-found: error
+      - name: Recuperar series y últimos cortes de liquidez
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: |
+            .cache/liquidez
+            docs/data
+          key: liquidez-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            liquidez-v1-
+      - name: Actualizar liquidez diaria y series semanales desde el viernes
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python scripts/liquidez.py
       - name: Preparar GitHub Pages
         uses: actions/configure-pages@v5
       - name: Subir sitio como artefacto

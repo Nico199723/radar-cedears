@@ -1,0 +1,24 @@
+{
+  "weights": {
+    "net": 0.24,
+    "m2": 0.18,
+    "usd": 0.14,
+    "hy": 0.11,
+    "ccc": 0.09,
+    "vix": 0.08,
+    "move": 0.06,
+    "stl": 0.05,
+    "nfci": 0.05
+  },
+  "fx_date": "2023-01-03",
+  "funding": {
+    "reserve_threshold_pct": 11,
+    "points_per_pp": 2.1,
+    "reserve_cap": 5.2,
+    "z_per_bp": 0.03,
+    "sofr_cap_z": 0.5
+  },
+  "event_weeks": 13,
+  "points_per_100bn": 2,
+  "bond_base": "2026-09-28"
+}

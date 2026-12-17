@@ -1,0 +1,99 @@
+{
+  "actualizado": "2026-12-16",
+  "eventos": [
+    {
+      "fecha": "2026-12-14",
+      "fin": "2027-01-14",
+      "evento": "Fed · Compra de letras por US$10.000 M para reservas y reinversión de US$12.400 M",
+      "estado": "Verificado",
+      "fuente": "Fed de Nueva York",
+      "url": "https://www.newyorkfed.org/markets/domestic-market-operations/monetary-policy-implementation/treasury-securities/treasury-securities-operational-details",
+      "impacto_usd": 10000000000,
+      "nota": "Plan anunciado. Solo se cuenta la compra neta."
+    },
+    {
+      "fecha": "2026-12-16",
+      "evento": "Tesoro · Recompra de manejo de caja (1 mes a 2 años) por hasta US$12.500 M",
+      "estado": "Tentativo",
+      "fuente": "Tesoro",
+      "url": "https://home.treasury.gov/system/files/221/Tentative-Buyback-ScheduleQ42026.pdf",
+      "impacto_usd": 12500000000,
+      "nota": "Máximo bruto, escenario sin compensaciones. Liquidación el 17/12."
+    },
+    {
+      "fecha": "2026-12-17",
+      "evento": "Tesoro · Recompra de soporte de liquidez (5 a 7 años) por hasta US$4.000 M",
+      "estado": "Tentativo",
+      "fuente": "Tesoro",
+      "url": "https://home.treasury.gov/system/files/221/Tentative-Buyback-ScheduleQ42026.pdf",
+      "impacto_usd": null,
+      "nota": "Sin estimación neta. La recompra puede financiarse con emisión."
+    },
+    {
+      "fecha": "2026-12-22",
+      "evento": "Tesoro · Recompra de soporte de liquidez (10 a 20 años) por hasta US$6.000 M",
+      "estado": "Tentativo",
+      "fuente": "Tesoro",
+      "url": "https://home.treasury.gov/system/files/221/Tentative-Buyback-ScheduleQ42026.pdf",
+      "impacto_usd": null,
+      "nota": "Sin estimación neta. La recompra puede financiarse con emisión."
+    },
+    {
+      "fecha": "2026-12-30",
+      "evento": "Fed · Minutas del FOMC del 8 y 9 de diciembre",
+      "estado": "Fecha oficial",
+      "fuente": "Fed",
+      "url": "https://www.federalreserve.gov/newsevents/2026-december.htm",
+      "impacto_usd": 0,
+      "nota": "Sin efecto mecánico sobre el balance."
+    },
+    {
+      "fecha": "2026-12-31",
+      "evento": "Tesoro · Saldo supuesto de la TGA de US$850.000 M",
+      "estado": "Supuesto oficial",
+      "fuente": "Tesoro",
+      "url": "https://home.treasury.gov/news/press-releases/sb0675/",
+      "objetivo_tga_usd": 850000000000,
+      "nota": "Diferencia respecto de la última TGA semanal. El saldo efectivo puede variar."
+    },
+    {
+      "fecha": "2027-01-26",
+      "fin": "2027-01-27",
+      "evento": "FOMC · Decisión de tasas y comunicación de política monetaria",
+      "estado": "Fecha oficial",
+      "fuente": "Fed",
+      "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "impacto_usd": null,
+      "nota": "Impacto sujeto a la decisión."
+    },
+    {
+      "fecha": "2027-03-16",
+      "fin": "2027-03-17",
+      "evento": "FOMC · Decisión de tasas y comunicación de política monetaria",
+      "estado": "Fecha oficial",
+      "fuente": "Fed",
+      "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "impacto_usd": null,
+      "nota": "Impacto sujeto a la decisión."
+    },
+    {
+      "fecha": "2027-03-31",
+      "evento": "Tesoro · Saldo supuesto de la TGA de US$1 billón",
+      "estado": "Supuesto oficial",
+      "fuente": "Tesoro",
+      "url": "https://home.treasury.gov/news/press-releases/sb0675/",
+      "impacto_usd": -150000000000,
+      "nota": "Cambio frente al supuesto de diciembre. Aislado de otros movimientos."
+    },
+    {
+      "fecha": "2027-04-27",
+      "fin": "2027-04-28",
+      "evento": "FOMC · Decisión de tasas y comunicación de política monetaria",
+      "estado": "Fecha oficial",
+      "fuente": "Fed",
+      "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "impacto_usd": null,
+      "nota": "Impacto sujeto a la decisión."
+    }
+  ]
+}

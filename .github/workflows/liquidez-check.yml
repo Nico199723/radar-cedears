@@ -1,0 +1,38 @@
+name: Comprobar fuentes de liquidez
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/liquidez*.py'
+      - 'data/**'
+      - 'config/liquidez.json'
+      - '.github/workflows/liquidez-check.yml'
+permissions:
+  contents: read
+jobs:
+  fuentes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_liquidez.py -v
+      - name: Consultar fuentes públicas sin publicar ni usar secretos
+        run: |
+          python scripts/liquidez.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          status = json.loads(Path("docs/data/estado.json").read_text())
+          for name, info in status["sources"].items():
+              print(name, info.get("source"), info.get("last"), info.get("reason", ""))
+          for name, info in status["modules"].items():
+              if info["stale"]:
+                  print(f"::warning::{name} pendiente de {info['issues']}")
+          PY
