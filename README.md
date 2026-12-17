@@ -1,6 +1,6 @@
 # RADAR CEDEARs — listo para GitHub Pages
 
-**Sitio estático con actualización automática diaria a las 13:00 y 18:05 (hora Argentina).** Las señales se calculan **únicamente con los precios en USD del subyacente de EE. UU.**, no con el CEDEAR en pesos. No requiere Twelve Data ni cargar una API key.
+**Actualización programada de lunes a viernes a las 19 h de Argentina.** Las señales usan precios en USD del subyacente de EE. UU. El radar técnico funciona sin clave. La sección [Liquidez](https://nico199723.github.io/radar-cedears/liquidez/) usa `FRED_API_KEY` para el modelo macro. Consultá la [guía de configuración, fuentes, fórmulas y carga manual](LIQUIDEZ.md).
 
 ## Qué vas a tener
 
@@ -51,15 +51,10 @@ El archivo `.github/workflows/actualizar.yml` contiene:
 
 ```yaml
 schedule:
-  - cron: "0 13 * * *"
-    timezone: "America/Argentina/Buenos_Aires"
-  - cron: "5 18 * * *"
-    timezone: "America/Argentina/Buenos_Aires"
+  - cron: "0 22 * * 1-5"
 ```
 
-- **13:00 ARG:** durante la sesión estadounidense. Para evitar señales falsas, utiliza el **último cierre diario completo**; NO convierte la vela intradiaria en cierre confirmado.
-- **18:05 ARG:** después del horario regular de cierre de Wall Street. Puede mostrar el cierre previo si Yahoo todavía no consolidó la rueda; la fecha real del dato aparece en cada ficha.
-- Se ejecuta **todos los días**, inclusive sábados y domingos; fines de semana no generan velas nuevas.
+- El cron corre a las 22 UTC (19 h de Argentina), de lunes a viernes. Cada ficha identifica el último cierre disponible. El mismo despliegue incluye los JSON de liquidez y consulta las series semanales desde el viernes.
 - GitHub puede demorar o no ejecutar un evento programado; las señales **se suspenden** en la interfaz si la publicación es antigua.
 - Los workflows programados de repositorios públicos pueden desactivarse después de 60 días sin actividad. Si deja de actualizar, abrí **Actions**, revisá el estado y volvé a activar el workflow.
 

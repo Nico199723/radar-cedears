@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091411">
+  <meta name="description" content="Liquidez global, estrés de crédito, agenda de la Fed y del Tesoro, curvas y DXY.">
+  <title>Liquidez y estrés · Radar CEDEARs</title>
+  <link rel="stylesheet" href="panel.css">
+  <link rel="icon" href="marca.svg">
+  <script src="panel.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="shell top">
+    <a class="brand" href="../" aria-label="Volver a Radar CEDEARs"><img src="marca.svg" alt="" width="34" height="34">RADAR <b>CEDEARs</b></a>
+    <div class="right"><span id="clock"></span><a class="back" href="../">← Volver al radar</a></div>
+  </div>
+</header>
+<nav aria-label="Secciones"><div class="shell">
+  <a href="#nivel">Nivel global</a><a href="#regimen">Régimen</a><a href="#dxy">DXY</a>
+  <a href="#agenda">Agenda</a><a href="#curvas">Curvas</a><a href="#bonos">Bonos IA</a>
+</div></nav>
+<main class="shell">
+  <div class="lead" id="nivel">
+    <div><div class="eyebrow">Monitor macro · Liquidez y estrés</div><h1>Nivel de liquidez global</h1></div>
+    <div id="mainStamp" class="stamp" role="status">Consultando el último corte…</div>
+  </div>
+  <p class="method">Puntaje = 100 × Φ(liquidez − estrés − fondeo) · z-scores a 3 años. El fondeo solo resta por SOFR sobre IORB o por falta de reservas.</p>
+  <noscript>Activá JavaScript para leer los cortes del radar.</noscript>
+  <div id="status" role="status"></div>
+  <div id="stats" class="stats"></div>
+  <div class="two overview">
+    <section id="gauge" class="panel" aria-label="Medidor de liquidez"></section>
+    <section id="drivers" class="panel" aria-label="Contribuciones al nivel"></section>
+  </div>
+  <details class="sources" id="sources"><summary>Metodología, pesos y fechas de las series</summary><div></div></details>
+  <section id="regimen" class="panel deep" aria-label="Régimen de mercado"></section>
+  <section id="dxy" class="panel" aria-label="Dólar y RSI"></section>
+  <div class="two tables">
+    <section id="agenda" class="panel" aria-label="Agenda de liquidez"></section>
+    <section id="curvas" class="panel" aria-label="Curvas del Tesoro"></section>
+  </div>
+  <section id="bonos" class="panel" aria-label="Crédito ligado a IA"></section>
+</main>
+<footer class="shell"><span>Radar CEDEARs · Contexto de mercado. No constituye una recomendación de inversión.</span><a href="#nivel">Volver arriba ↑</a></footer>
+</body>
+</html>

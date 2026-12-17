@@ -1,0 +1,68 @@
+name: Comprobar fuentes de liquidez
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/liquidez*.py'
+      - 'docs/liquidez/**'
+      - 'tests/liquidez_ui.py'
+      - 'data/**'
+      - 'config/liquidez.json'
+      - '.github/workflows/liquidez-check.yml'
+permissions:
+  contents: read
+jobs:
+  interfaz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt playwright
+      - run: node --check docs/liquidez/panel.js
+      - run: python tests/liquidez_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vista-liquidez-datos-de-prueba
+          path: ui/
+          retention-days: 3
+  fuentes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_liquidez.py -v
+      - name: Consultar fuentes sin publicar
+        env:
+          FRED_API_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.FRED_API_KEY || '' }}
+        run: |
+          python scripts/liquidez.py
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          print("Clave de FRED configurada", bool(os.getenv("FRED_API_KEY")))
+          status = json.loads(Path("docs/data/estado.json").read_text())
+          for name, info in status["sources"].items():
+              print(name, info.get("source"), info.get("last"), info.get("reason", ""))
+          for name, info in status["modules"].items():
+              if info["stale"]:
+                  print(f"::warning::{name} pendiente de {info['issues']}")
+          if os.getenv("FRED_API_KEY"):
+              assert status["modules"]["liquidez"]["available"], "Sin puntaje de liquidez"
+              model = json.loads(Path("docs/data/liquidez.json").read_text())
+              print(model["date"], model["name"], model["score"], len(model["history"]))
+          PY
