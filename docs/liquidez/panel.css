@@ -137,6 +137,11 @@ tbody tr:hover{background:#ffffff04}
 .rates div{text-align:center;border-right:1px solid #30473f}
 .rates div:last-child{border:0}
 .rates b{font-size:15px}
+.curve{width:100%;max-height:265px;font:12px var(--mono);fill:var(--muted)}
+.curvekey{display:flex;gap:16px;flex-wrap:wrap;font:12px var(--mono)}
+.tables{align-items:start}
+.event summary{font-size:11px;padding:3px 0;color:var(--muted)}
+.event details[open] small{max-width:32em}
 #bonos .stat strong{font-size:clamp(17px,1.4vw,21px)}
 #bonos tbody tr:last-child{font-weight:bold;background:#ffffff05}
 #bonos th small{display:inline;color:var(--muted)}
@@ -218,6 +223,19 @@ footer a{white-space:nowrap}
   .tables td,.tables th{padding:10px 4px}
   table th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;padding-right:8px}
   #bonos table th:first-child{width:124px;min-width:124px;white-space:normal;font-size:11px}
+  #agenda thead{display:none}
+  #agenda tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:7px;border-bottom:1px solid var(--edge);padding:14px 0}
+  #agenda tbody tr>*{display:block;position:static;padding:0;border:none;width:auto;text-align:left;background:none}
+  #agenda tbody tr th,#agenda tbody tr td{white-space:normal;min-width:0;font-size:12px}
+  #agenda tbody tr th{font-weight:700}
+  #agenda tbody tr th small{display:inline;margin-left:4px}
+  #agenda .event{grid-column:1/-1;grid-row:2}
+  #agenda .wrap{grid-column:2;grid-row:1}
+  #agenda tr td.wrap,#agenda tr td:nth-child(4){text-align:right}
+  #agenda tr td:nth-child(3):before,#agenda tr td:nth-child(4):before{display:block;font:10px var(--mono);color:var(--muted);margin-bottom:3px}
+  #agenda tr td:nth-child(3):before{content:"Liquidez neta USD"}
+  #agenda tr td:nth-child(4):before{content:"Score si se cumple"}
+  .curvekey{font-size:11px;gap:10px}
   .bond{grid-template-columns:1fr 75px 75px;font-size:11px;gap:6px}
   .bondTracks{grid-column:1/-1;grid-row:2}
   .bondGroup{margin-top:15px}

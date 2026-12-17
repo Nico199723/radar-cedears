@@ -1,8 +1,6 @@
 name: Comprobar fuentes de liquidez
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/panel-liquidez]
   pull_request:
     paths:
       - 'scripts/liquidez*.py'
@@ -15,7 +13,6 @@ permissions:
   contents: read
 jobs:
   interfaz:
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -36,7 +33,6 @@ jobs:
           path: ui/
           retention-days: 3
   fuentes:
-    if: github.event_name != 'pull_request' || github.head_ref != 'feat/panel-liquidez'
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
@@ -51,7 +47,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_liquidez.py -v
       - name: Consultar fuentes sin publicar
         env:
-          FRED_API_KEY: ${{ github.event_name != 'pull_request' && secrets.FRED_API_KEY || '' }}
+          FRED_API_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.FRED_API_KEY || '' }}
         run: |
           python scripts/liquidez.py
           python - <<'PY'

@@ -21,6 +21,8 @@ def test_view(page, url, width):
     assert page.locator(".driver").count() == 11
     assert page.locator(".bond").count() == 24
     assert page.locator("#curvas tbody tr").count() == 5
+    assert page.locator("#curvas polyline").count() == 3
+    assert page.locator("#agenda .scroll").first.evaluate("(node)=>node.scrollWidth <= node.clientWidth")
     if width in (390, 1410):
         page.screenshot(path=f"ui/prueba-{width}.png", full_page=True)
     for label in ("Z", "Índices", "Liquidez", "1M", "3M", "6M", "1A"):

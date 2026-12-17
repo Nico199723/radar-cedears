@@ -218,16 +218,34 @@ function renderRegime(view=1) {
   }
   bind('regtabs',renderRegime);
 }
+function rateChart(c) {
+  if (!c.prior_rates) return '';
+  const lines=[Object.values(c.rates),c.prior_rates['1'],c.prior_rates['13']];
+  const min=Math.min(...lines.flat()), range=Math.max(.05,Math.max(...lines.flat())-min);
+  const palette=['#67d7b8','#f0c16f','#9aacf1'], labels=['Último','1 semana','13 semanas'];
+  const x=i=>60+100*i, y=v=>175-(v-min)*150/range;
+  const grid=[0,.25,.5,.75,1].map(n=>`<path d="M53 ${y(min+n*range)}H480" stroke="#2c403a"/>
+    <text x="43" y="${y(min+n*range)+4}" text-anchor="end">${fmt(min+n*range,2)}</text>`).join('');
+  const axis=Object.keys(c.rates).map((t,i)=>`<text x="${x(i)}" y="197" text-anchor="middle">${esc(t)}</text>`).join('');
+  const plots=lines.map((line,j)=>`<g stroke="${palette[j]}" fill="${palette[j]}"><polyline
+    points="${line.map((v,i)=>x(i)+','+y(v)).join(' ')}" fill="none" stroke-width="${j===0?3:1.5}" stroke-dasharray="${j===0?'none':'5 4'}"/>
+    ${line.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5"><title>${labels[j]} · ${fmt(v,2)}%</title></circle>`).join('')}</g>`).reverse().join('');
+  return `<div class="caption">Estructura de tasas por plazo · %</div>
+    <div class="curvekey">${labels.map((l,i)=>`<span style="color:${palette[i]}">● ${l}</span>`).join('')}</div>
+    <svg class="curve" viewBox="0 0 500 210" role="img" aria-label="Tasas de tres meses a treinta años en tres fechas">${grid}${axis}${plots}</svg>`;
+}
 function renderCurves() {
   const c=state.curvas, head=title('Curvas del Tesoro');
+  const source=[...new Set(Object.values(c?.sources||{}).map(s=>s.source))].map(esc).join(' / ');
   $('curvas').innerHTML=head+(c?`
-    <div class="stamp">${stamp('curvas','Tesoro de EE. UU. · FRED')}</div>
+    <div class="stamp">${stamp('curvas',source||'Tesoro de EE. UU. · FRED')}</div>
     ${table(['Spread','Nivel','1 sem.','13 sem.','Estado'],c.rows.map(r=>`<tr>
       <th>${esc(r.name)}</th><td class="${r.level<0?'down':''}"><b>${signed(r.level,0)} pb</b></td>
       <td>${signed(r.week,0)}</td><td>${signed(r.quarter,0)}</td>
       <td class="wrap ${r.level<0?'down':''}">${esc(r.state)} ${date(r.since)}</td></tr>`).join(''))}
     <div class="caption">Tasas del día</div>
     <div class="rates">${Object.entries(c.rates).map(([k,v])=>`<div><small>${esc(k)}</small><b>${fmt(v,2)}%</b></div>`).join('')}</div>
+    ${rateChart(c)}
     <div class="foot">Las variaciones se expresan en puntos básicos (pb) frente al cierre disponible a 7 y 91 días. Las curvas no entran al puntaje.</div>`:empty('curvas','Tesoro de EE. UU. · FRED'));
 }
 function renderAgenda() {
@@ -237,14 +255,15 @@ function renderAgenda() {
   const tr=e=>{
     const usd=e.impacto_usd,official=e.estado==='Verificado'||e.estado==='Fecha oficial';
     const link=e.url.startsWith('https://')?`<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.fuente)} ↗</a>`:esc(e.fuente);
-    return `<tr><th>${date(e.fecha,false)}${e.fin?' →<br>'+date(e.fin,false):''}<small>${esc(e.fecha.slice(0,4))}</small></th>
-      <td class="event">${esc(e.evento)}<small>${esc(e.nota)}</small></td>
+    const spansYear=e.fin&&e.fin.slice(0,4)!==e.fecha.slice(0,4);
+    return `<tr><th>${date(e.fecha,!!spansYear)}${e.fin?' →<br>'+date(e.fin,!!spansYear):''}${spansYear?'':'<small>'+esc(e.fecha.slice(0,4))+'</small>'}</th>
+      <td class="event">${esc(e.evento)}${e.nota?'<details><summary>Supuesto</summary><small>'+esc(e.nota)+'</small></details>':''}</td>
       <td class="${tone(usd)}">${usd===null?'—':signed(usd/1e6,0)+' M'}</td>
       <td title="Efecto hasta ${date(e.vence)}">${fmt(e.score)}</td>
       <td class="wrap"><span class="${official?'up':'warn'}">${esc(e.estado)}</span><small>${link}</small></td></tr>`;
   };
   const rows=a.rows.filter(r=>age(r.vence)<1), past=a.rows.filter(r=>age(r.vence)>=1);
-  const headings=['Fecha','Evento','Neto USD','Score si se cumple','Estado'];
+  const headings=['Fecha','Evento','Liquidez neta USD','Score si se cumple','Estado'];
   $('agenda').innerHTML=head+`<div class="stamp">${stamp('agenda','Fed · Tesoro')}</div>
     ${rows.length?table(headings,rows.map(tr).join('')):'<p>No hay eventos activos o próximos.</p>'}
     ${past.length?`<details><summary>Eventos vencidos (${past.length})</summary>${table(headings,past.map(tr).join(''))}</details>`:''}

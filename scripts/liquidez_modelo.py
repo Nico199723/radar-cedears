@@ -164,7 +164,8 @@ def curves(data):
         rows.append({"name": title, "level": level, "week": round(level-lookback(s, 7), 2),
                      "quarter": round(level-lookback(s, 91), 2),
                      "state": state, "since": str(start.date())})
-    return {"date": str(date.date()), "rates": dict(zip(terms, daily.iloc[-1])), "rows": rows}
+    return {"date": str(date.date()), "rates": dict(zip(terms, daily.iloc[-1])), "rows": rows,
+            "prior_rates": {str(n): [lookback(daily[k], 7*n) for k in RATES] for n in (1, 13)}}
 
 
 def wilder(prices, n=14):
