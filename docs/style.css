@@ -143,3 +143,6 @@
 .score-history-panel svg{display:block;width:100%;height:auto;min-width:0}
 .score-history-panel h3{margin:0 0 12px}.score-change{font-weight:700;color:#e5eeee!important}
 [data-score-tip]:focus{outline:2px solid #f6c16b;outline-offset:-2px}
+.tabs .liquidez-link{display:inline-flex;align-items:center;gap:6px;color:#55ddbd;font-weight:700;font-size:13px;white-space:nowrap}
+.tabs .liquidez-link:hover{color:#fff}
+@media(max-width:620px){.tabs .liquidez-link{font-size:11px}}

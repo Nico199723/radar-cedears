@@ -4,12 +4,34 @@ on:
   pull_request:
     paths:
       - 'scripts/liquidez*.py'
+      - 'docs/liquidez/**'
+      - 'tests/liquidez_ui.py'
       - 'data/**'
       - 'config/liquidez.json'
       - '.github/workflows/liquidez-check.yml'
 permissions:
   contents: read
 jobs:
+  interfaz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt playwright
+      - run: node --check docs/liquidez/panel.js
+      - run: python tests/liquidez_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vista-liquidez-datos-de-prueba
+          path: ui/
+          retention-days: 3
   fuentes:
     runs-on: ubuntu-latest
     timeout-minutes: 9
