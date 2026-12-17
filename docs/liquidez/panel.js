@@ -272,9 +272,13 @@ function renderAgenda() {
 }
 
 function renderBonds() {
-  const b=state.bonos_ia, head=title('Spreads HY ligados a IA',stamp('bonos_ia','FINRA TRACE · Carga manual'));
-  if(!b){$('bonos').innerHTML=head+empty('bonos_ia','FINRA TRACE');return;}
+  const b=state.bonos_ia, basket=$('bondBasket');
+  const head=`<div class="head"><h3>Canasta del radar · 24 bonos</h3>${stamp('bonos_ia','FINRA TRACE · Carga manual')}</div>`;
+  const foot=`<div class="foot">Promedios simples en pb, sin ponderar por emisión ni plazo. Solo se comparan bonos con ambos datos. Un cambio de 0 en un bono ilíquido puede significar que no operó.
+    <a href="https://github.com/Nico199723/radar-cedears/blob/main/data/bonos_ia.csv">Ver planilla ↗</a> · <a href="https://github.com/Nico199723/radar-cedears/blob/main/LIQUIDEZ.md#bonos">Cómo cargarla ↗</a></div>`;
+  if(!b){basket.innerHTML=head+'<p class="empty">No se pudo leer la canasta del radar.</p>'+foot;return;}
   const t=b.total,f=b.farthest;
+  const noData=!t.covered && !t.base_n && !t.prev_n;
   const stats=stat('Spread medio vs. base',signed(t.delta)+' pb','Mediana '+signed(b.median)+' pb')+
     stat('Vs. corte anterior',signed(t.day)+' pb',t.day_n+' pares · '+b.no_trade+' sin operar')+
     stat('Bonos más anchos',t.day_n?b.wider+' de '+t.day_n:'—',b.flat+' sin cambio · '+b.tighter+' más ajustados')+
@@ -286,16 +290,14 @@ function renderBonds() {
   const widths=b.bonds.some(x=>x.delta<0||x.day<0);
   const bar=(v,color)=>v==null?'':`<i style="${v<0?'right':'left'}:${widths?50:0}%;width:${Math.abs(v)/max*(widths?50:100)}%;background:${color}"></i>`;
   const groups=b.groups.map((g,i)=>`<div class="bondGroup" style="--group:var(--g${i})"><small>${esc(g.name)}</small>`+
-    b.bonds.filter(v=>v.key===g.key).map(v=>`<div class="bond"><span>${esc(v.name)}</span>
+    b.bonds.filter(v=>v.key===g.key).map(v=>noData?`<span class="bond">${esc(v.name)}</span>`:`<div class="bond"><span>${esc(v.name)}</span>
       <div class="bondTracks ${widths?'split':''}"><div>${bar(v.delta,'var(--group)')}</div><div>${bar(v.day,v.day>0?'var(--red)':'var(--green)')}</div></div>
       <b>${signed(v.delta)} pb</b><b class="${tone(-v.day)}">${v.traded==='no'?'Sin rueda':'Hoy '+signed(v.day)}</b></div>`).join('')+'</div>').join('');
-  const noData=t.covered===0;
-  $('bonos').innerHTML=head+
-    (noData?'<p class="notice">Canasta de 24 bonos preparada. Falta cargar los spreads en puntos básicos para calcular los cambios.</p>':'')+
-    '<div class="stats">'+stats+'</div>'+table(columns,b.groups.map(line).join('')+line(t))+
-    `<details ${noData?'':'open'}><summary>Los 24 bonos · Cambio desde la base y cambio del día</summary>${groups}</details>
-    <div class="foot">Promedios simples en pb, sin ponderar por emisión ni plazo. Solo se comparan bonos con ambos datos. Un cambio de 0 en un bono ilíquido puede significar que no operó.
-    <a href="https://github.com/Nico199723/radar-cedears/blob/main/data/bonos_ia.csv">Ver planilla ↗</a> · <a href="https://github.com/Nico199723/radar-cedears/blob/main/LIQUIDEZ.md#bonos">Cómo cargarla ↗</a></div>`;
+  basket.innerHTML=head+(noData
+    ? `<details><summary>Ver bonos por grupo · Sin spreads cargados</summary><div class="bondList">${groups}</div></details>`
+    : '<div class="stats">'+stats+'</div>'+table(columns,b.groups.map(line).join('')+line(t))+
+      `<details open><summary>Los 24 bonos · Cambio desde la base y cambio del día</summary>${groups}</details>`
+  )+foot;
 }
 async function read(url) {
   try {
@@ -315,7 +317,7 @@ async function init() {
   if(!state.estado||age(state.estado.checked)>4||state.estado.offline)
     $('status').innerHTML='<p class="notice">No hay una actualización reciente. Revisá el corte de cada módulo.</p>';
   for (const [id,render] of Object.entries({gauge:renderLevel,sources,regimen:renderRegime,dxy:renderDollar,
-      agenda:renderAgenda,curvas:renderCurves,bonos:renderBonds})) {
+      agenda:renderAgenda,curvas:renderCurves,bondBasket:renderBonds})) {
     try { render(); } catch (err) {$(id).textContent='No se pudo leer este módulo.';console.error(id,err);}
   }
   const hash=location.hash.slice(1);
