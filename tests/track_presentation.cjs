@@ -12,9 +12,16 @@ const fixture={is_simulated:true,initial_capital_usd:2000,equity_usd:1996.06,cas
  {side:'SELL',usa:'AAA',ticker:'AAA',fraction:.5,issued_day:'2026-11-19',reason:'REDUCIR'},
  {side:'SELL',usa:'AAA',fraction:1,issued_day:'2026-11-19',reason:'SALIR'},
  {side:'BUY',usa:'AAA',tranche:3,issued_day:'2026-11-19',reason:'AGREGAR TRAMO'}]};
+
+Object.assign(fixture,{initial_capital:2000,equity:1996.06,cash:1896.06,spy_equity:2010,closed_equity:1996.06,
+ positions:fixture.open_positions.map(x=>({...x,spent:102,last_mark:50,value:100,pnl_usd:-2,kind:"breakout"})),
+ execution_mode:"observed",valuation_session:"2026-11-19",turnover_pct:12,costs:.5,hedge_pnl:0,core_pnl:-3.94,
+ charges:{commission:.2,spread:.2,slippage:.1},pending_orders:[{side:"BUY",ticker:"CCC",kind:"rebote",reason:"Test <script>"}]});
+fixture.fills[0].action="COMPRA";fixture.fills[0].reason="Versión anterior";
+fixture.equity_history.forEach((x,i)=>x.spy=2000+i*10/3);
 function context(src,p=fixture){
- const nodes={};const ctx={paper:p,Intl,Date,Map,Set,Number,Math,console,$:id=>nodes[id]??=( {innerHTML:'',textContent:'',className:''})};
- const helpers=src.split('\n').filter(x=>/^const (esc|usd|fmt|day|signedUsd|signedPct)=/.test(x)).join('\n');
+ const nodes={};const ctx={paper:p,dataset:{meta:{},statistics:[]},ruleValue:()=>30,Intl,Date,Map,Set,Number,Math,console,$:id=>nodes[id]??=( {innerHTML:'',textContent:'',className:''})};
+ const helpers=src.split('\n').filter(x=>/^const (esc|usd|fmt|precise|argTime|day|signedUsd|signedPct)=/.test(x)).join('\n');
  vm.createContext(ctx);vm.runInContext(helpers+'\n'+src.slice(src.indexOf('function linePaper('),src.indexOf('// One atomic refresh')),ctx);return {ctx,nodes};
 }
 const {ctx,nodes}=context(source);vm.runInContext('renderPaper()',ctx);
@@ -29,37 +36,30 @@ assert(!graph.includes('NaN')&&!graph.includes('Infinity'));
 for(const id of ['paperPending','paperPositions','paperClosed','paperFills']){
  assert(!/Tramos|COMPRA \d\/\d|undefined|<script>|<img/i.test(nodes[id].innerHTML),id);
 }
-assert(nodes.paperPending.innerHTML.includes('COMPRA · hasta US$ 87,5'));
-assert(nodes.paperPending.innerHTML.includes('VENTA PARCIAL 50% · ≈ 1 acc.'));
-assert(nodes.paperPending.innerHTML.includes('VENTA TOTAL · ≈ 2 acc.'));
-assert(nodes.paperPending.innerHTML.includes('importe no informado'));
+
+assert(nodes.paperPending.innerHTML.includes('COMPRA · rebote'));
 assert(nodes.paperPending.innerHTML.includes('&lt;script&gt;'));
-assert(nodes.paperTradesSub.textContent.includes('hay 1 de 10'));
-assert(!nodes.paperTradesSub.textContent.includes('Acierto'));
+assert(nodes.paperTradesSub.textContent.includes('ejecuciones'));
+assert(graph.includes('SPY')&&graph.includes('#8eaaff'));
+assert(nodes.paperRisk.innerHTML.includes('Cobertura')&&nodes.paperRisk.innerHTML.includes('Rotación'));
+assert(nodes.paperCosts.textContent.includes('Spread'));
 assert.strictEqual(nodes.paperInvested.textContent,'US$ 100');
 assert(nodes.paperPositions.innerHTML.includes('Costo US$ 102'));
 assert(nodes.paperClosed.innerHTML.includes('17/11 → 19/11'));
 assert(nodes.paperReturn.textContent.includes('−US$ 3,94'));
-ctx.paper={...fixture,closed_count:10,win_rate_pct:60};vm.runInContext('renderPaper()',ctx);assert(nodes.paperTradesSub.textContent.includes('Acierto 60%'));
+
+ctx.dataset.statistics=[{kind:"breakout",count:29,net:12},{kind:"rebote",count:30,net:1,horizon:10}];
+vm.runInContext("renderPaper()",ctx);
+assert(!nodes.signalStats.innerHTML.includes('breakout')&&nodes.signalStats.innerHTML.includes('rebote'));
 assert(vm.runInContext('linePaper([])',ctx).includes('próximos cierres'));
 const cross=vm.runInContext("linePaper([{date:'2026-12-31',equity:1999,cash:1900},{date:'2027-01-04',equity:2001,cash:1900}],[],2000)",ctx);
 assert(cross.includes('31/12/26')&&cross.includes('04/01/27'));
 assert(cross.includes('stroke="#48d7bd"')&&cross.includes('stroke="#f27b80"'));
-const empty=context(source,{...fixture,open_positions:[],pending_orders:[],closed_trades:[],fills:[]});vm.runInContext('renderPaper()',empty.ctx);assert(empty.nodes.paperPositions.innerHTML.includes('Sin posiciones'));
-if(process.argv[2]){
- fs.mkdirSync(process.argv[2],{recursive:true});
- const before=context(fs.readFileSync('/tmp/track-before/app.js','utf8'));
- const old=vm.runInContext('linePaper(paper.equity_history)',before.ctx);
- fs.writeFileSync(process.argv[2]+'/before.html',old);fs.writeFileSync(process.argv[2]+'/after.html',graph);fs.writeFileSync(process.argv[2]+'/fixture.json',JSON.stringify(fixture,null,2));
-}
-console.log('Track presentation: rendering, quantities, bounds, dates, escaping, empty states and 10-close gate OK');
+const empty=context(source,{...fixture,positions:[],pending_orders:[],closed_trades:[],fills:[]});vm.runInContext('renderPaper()',empty.ctx);assert(empty.nodes.paperPositions.innerHTML.includes('Sin posiciones'));
 
-const intraday={...fixture,execution_mode:'paper-15m-v1',observed_at:'2026-11-27T16:37:00Z',valued_at:'2026-11-27T16:30:00Z',intraday_status:'Velas recientes disponibles',unpriced_symbols:[],intraday_equity:[{date:'2026-11-27T16:00:00Z',equity:2000,cash:1900},{date:'2026-11-27T16:30:00Z',equity:2001,cash:1900}],fills:[{...fixture.fills[0],timestamp:'2026-11-27T16:15:00Z',date:'2026-11-27'}]};
-const live=context(source,intraday);vm.runInContext('renderPaper()',live.ctx);
-assert(live.nodes.paperStatus.textContent.includes('seguimiento diario'));
-assert(live.nodes.paperCut.textContent.includes('Última rueda registrada'));
-assert.equal(live.nodes.paperIntradayGraph.innerHTML,'');
-assert.equal(live.nodes.paperIntradayGraph.hidden,true);
+const live=context(source,{...fixture,provisional:true,observed_at:'2026-11-27T16:37:00Z',fills:[{...fixture.fills[0],at:'2026-11-27T16:15:00Z'}]});
+vm.runInContext('renderPaper()',live.ctx);
+assert(live.nodes.paperStatus.textContent.includes('provisoria'));
 assert(live.nodes.paperFills.innerHTML.includes('13:15'));
-assert(!/NaN|undefined|Infinity/.test(live.nodes.paperIntradayGraph.innerHTML));
-console.log('Daily UI: no intraday graph; historical fill timestamps retained OK');
+assert(!/NaN|undefined|Infinity/.test(live.nodes.paperRisk.innerHTML));
+console.log('Cartera, SPY, costos, cobertura, cantidades, fechas, seguridad y muestras OK');

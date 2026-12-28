@@ -38,7 +38,7 @@ class DecisionConsistencyTests(unittest.TestCase):
             self.assertNotIn(d.signal,OPPORTUNITY_SIGNALS,k)
             self.assertTrue(d.vetoes,k)
         d=decide(row(95),"DEFENSIVO",18,True,{"days_until":4})
-        self.assertEqual(d.signal,"SCORE ALTO · VETADO")
+        self.assertEqual(d.signal,"HOLD / ESPERAR")
         self.assertIn("BALANCE EN 7 DIAS",d.vetoes)
         self.assertNotIn(decide(row(95),"NO VERIFICADO",None,True).signal,OPPORTUNITY_SIGNALS)
     def test_macro_defensive_not_veto_by_50sma(self):
@@ -64,11 +64,11 @@ class DecisionConsistencyTests(unittest.TestCase):
         self.assertTrue(any(x["reason"]=="opportunity_with_hard_veto"
                             for x in audit_consistency([blocked])))
 
-    def test_workflow_distinguishes_production_from_proposed_audit(self):
-        source=(ROOT/"scripts/actualizar.py").read_text(encoding="utf-8")
-        self.assertIn("'production_consistency_violations':production_violations",source)
-        self.assertIn("'proposed_consistency_count':len(consistency_violations)",source)
-        self.assertIn("production_violations=audit_consistency(",source)
+    def test_production_only_one_audit(self):
+        source=(ROOT/"scripts/actualizar.py").read_text()
+        self.assertIn("production_violations=audit_consistency(assets+sectors)",source)
+        self.assertIn("production_consistency_count=len(production_violations)",source)
+        self.assertNotIn("proposed",source)
 
     def test_random_rows_prove_invariants(self):
         rng=random.Random(4101);items=[]

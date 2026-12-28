@@ -119,19 +119,6 @@
 .chart-legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:11px;color:#c5d5e5}
 .chart-tooltip{min-height:36px;font-size:12px;color:#c5d5e5;margin-top:8px}
 .score-label{padding:6px 9px;border:1px solid #395674;border-radius:6px;font-weight:700}
-@media(max-width:1279px){.signals-table .c-opt{display:none}.signals-table th:first-child{width:20%}.signals-table th:last-child{width:22%}}
-@media(max-width:760px){
- .signals-table{border:0;overflow:visible;background:none}
- .signals-table table,.signals-table tbody{display:block;width:100%}
- .signals-table thead{display:none}
- .signals-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid #304456;border-radius:10px;background:#111926;margin-bottom:12px;padding:10px;gap:3px 10px}
- .signals-table td{display:block;border:0;padding:7px;min-width:0}
- .signals-table td:first-child{position:static;background:none;grid-column:1/-1;font-size:16px}
- .signals-table td:last-child{grid-column:1/-1}
- .signals-table td::before{content:attr(data-label);display:block;font-size:10px;color:#8da3b7;margin-bottom:3px;font-weight:500}
- .signals-table td[colspan]{grid-column:1/-1}
- .signals-table .c-opt{display:none}
-}
 @media(prefers-reduced-motion:reduce){.is-loading .summary .stat strong{animation:none}}
 
 /* One continuous score, with observed history and an explicit execution decision. */
@@ -146,3 +133,49 @@
 .tabs .liquidez-link{display:inline-flex;align-items:center;gap:6px;color:#55ddbd;font-weight:700;font-size:13px;white-space:nowrap}
 .tabs .liquidez-link:hover{color:#fff}
 @media(max-width:620px){.tabs .liquidez-link{font-size:11px}}
+
+/* Datos financieros. La tabla se desplaza dentro de su sección también en móvil. */
+#refreshButton{cursor:pointer;white-space:nowrap}
+#refreshButton:disabled{opacity:.64;cursor:progress}
+.hero{padding:35px 0 20px}
+#refreshStatus{font-size:12px;max-width:none;margin-top:10px}
+.source-status,.market-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:12px 0;color:#a9bacd;font-size:12px}
+.source-status span{line-height:1.4}
+.source-status b{color:#caddf0;font-weight:600;margin-right:4px}
+.market-tools label{color:var(--text);cursor:pointer}
+input[type="checkbox"]{accent-color:#2bd5bc;vertical-align:middle}
+.page,.tablebox,.measurement{min-width:0;max-width:100%}
+.tablebox{overflow:auto;overscroll-behavior-inline:contain}
+.signals-table{max-height:75vh;scrollbar-color:#44657b #101925;isolation:isolate}
+.signals-table table{min-width:1390px;border-spacing:0;border-collapse:separate;font-variant-numeric:tabular-nums}
+.signals-table th{background:#1b2635;position:sticky;top:0;z-index:2}
+.signals-table th:first-child,.signals-table td:first-child{width:157px;box-shadow:3px 0 6px #060d1a50;left:0;position:sticky}
+.signals-table th:first-child{z-index:3}
+.signals-table th:nth-child(2){width:80px}
+.signals-table th:nth-child(3){width:172px}
+.signals-table th:nth-child(7),.signals-table th:nth-child(8),.signals-table th:nth-child(10){width:131px}
+.signals-table th:last-child{width:160px}
+.signals-table tr:hover td:first-child,.signals-table tr:focus td:first-child{background:#1a3140}
+.tablebox td small,.balance-alert small{display:block;line-height:1.45;font-size:11px;opacity:.82;margin-top:4px}
+.tentative{color:var(--amber)}
+.signals-table .score{width:52px;font-size:14px;font-variant-numeric:tabular-nums}
+.families{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;margin:16px 0}
+.families>div{display:grid;grid-template-columns:90px 1fr 74px;gap:5px;font-size:12px;color:#b8c5d7;align-items:center;text-transform:capitalize}
+.families meter{width:100%}
+.families b{text-align:right;font-variant-numeric:tabular-nums}
+.paper-stat strong,.top5-score,.score,.detail-metric strong,.paper-num,.families b,.sector-score{font-family:ui-monospace,'SFMono-Regular',Consolas,monospace}
+.measurement{padding:18px;background:var(--surface);border:1px solid var(--edge);border-radius:12px;margin:22px 0}
+.measurement p{font-size:12px;line-height:1.6;margin-bottom:0}
+.method-disclaimer a{color:var(--teal)}
+#paperStatus,#paperCosts{line-height:1.6}
+#paperGraph .paper-chart-scroll{overflow-x:auto}
+@media(min-width:1150px){#pageSimulador .paper-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:720px){
+ .families{grid-template-columns:1fr}
+ .top-actions .live-indicator{display:none}
+ .signals-table th:first-child,.signals-table td:first-child{width:115px}
+ .source-status{font-size:11px;gap:6px 12px}
+ .paper-stat strong{overflow-wrap:anywhere}
+ #refreshButton{padding:9px 11px}
+ .market-tools{display:grid}
+}

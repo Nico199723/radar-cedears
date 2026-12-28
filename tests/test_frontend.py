@@ -16,13 +16,13 @@ class FrontendTests(unittest.TestCase):
         cls.css = (DOCS / "style.css").read_text(encoding="utf-8")
 
     def test_hold_esperar_filter_unifies_old_options(self):
-        self.assertIn('<option value="esperar">HOLD / ESPERAR</option>', self.html)
+        self.assertIn('<option value="esperar">Mantener o esperar</option>', self.html)
         self.assertNotIn('<option value="mantener">', self.html)
         self.assertIn("if(s.includes('MANTENER'))return 'esperar'", self.js)
 
-    def test_legacy_signal_labels_are_rendered_as_hold_esperar(self):
-        self.assertIn("s==='MANTENER / ESPERAR'||s==='ESPERAR'", self.js)
-        self.assertIn("s==='ESPERAR MACRO'", self.js)
+    def test_labels_come_from_data(self):
+        self.assertIn("const signalLabel=s=>s", self.js)
+        self.assertNotIn("s==='ESPERAR MACRO'", self.js)
         self.assertIn("signalLabel(s||'SIN DATOS')", self.js)
 
     def test_martin_has_visible_static_fallback_and_multiple_quotes(self):

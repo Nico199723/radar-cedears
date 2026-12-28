@@ -10,7 +10,7 @@ import pandas as pd
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from actualizar import ENABLE_CAUTION_ENTRIES,get_signal
+from legacy_v2 import ENABLE_CAUTION_ENTRIES,get_signal
 from radar_features import cautious_signal,risk_policy
 from paper_sim import (new_ledger,process_ledger,public_summary,evaluate_entry)
 

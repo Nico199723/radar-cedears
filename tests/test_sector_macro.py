@@ -5,18 +5,16 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from actualizar import get_signal
+from legacy_v2 import get_signal
 from radar_features import cautious_signal
 
 
 class SectorMacroConsistency(unittest.TestCase):
-    def test_sector_proxy_uses_cautious_filter_after_original_signal(self):
-        source=(ROOT/"scripts/actualizar.py").read_text(encoding="utf-8")
-        sector=source.split("    sector_audit=[]\n    for sector,proxy in SECTORS.items():",1)[1].split("    logging.info(",1)[0]
-        self.assertIn("decision=decide(val,macro,vixvalue,fresh).public()",sector)
-        self.assertIn("'signal':decision[\"signal\"]",sector)
-        self.assertIn("sectors.append(",sector)
-        self.assertIn("'sector_signal_counts':",source)
+    def test_sector_proxy_same_engine(self):
+        source=(ROOT/"scripts/actualizar.py").read_text()
+        self.assertIn("**row(sym,False,None,old_sectors.get(sym,{}))",source)
+        self.assertIn("decision=decide(d,earnings,stock)",source)
+        self.assertIn("audit_consistency(assets+sectors)",source)
 
     def test_etf_sector_may_buy_under_qqq_spy_sma50(self):
         d={"price":100,"ma20":99,"ma21":98,"ma50":95,"ma200":90,

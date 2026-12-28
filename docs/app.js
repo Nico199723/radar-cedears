@@ -7,11 +7,10 @@ const esc=v=>String(v==null?'—':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 const usd=v=>(v==null||!Number.isFinite(Number(v)))?'—':'US$ '+Number(v).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:3});
 const fmt=v=>(v==null||!Number.isFinite(Number(v)))?'—':Number(v).toLocaleString('es-AR',{maximumFractionDigits:2});
 const tone=t=>(['up','caution','watch','down','wait','hold','neutral'].includes(t)?t:'neutral');
-const signalLabel=s=>s==='MANTENER / ESPERAR'||s==='ESPERAR'?'HOLD / ESPERAR':s==='ESPERAR MACRO'?'HOLD / ESPERAR · MACRO':s;
-const visibleScore=x=>x?.score_decision ?? x?.data?.rank_score;
+const visibleScore=x=>x?.score_decision??null;
+const signalLabel=s=>s;
 const ruleValue=path=>path.split('.').reduce((v,k)=>v?.[k],dataset?.meta?.rules);
 function applyRules(){document.querySelectorAll('[data-rule]').forEach(el=>{const v=ruleValue(el.dataset.rule);if(v!=null)el.textContent=fmt(v);});}
-const policyText=p=>p&&p.max_position_usd>0?'posición máx. '+usd(p.max_position_usd)+' · reserva '+fmt(p.reserve_pct)+'% · stop '+fmt(p.stop_pct)+'% · máximo '+fmt(p.max_positions)+' posiciones':'sin nuevas entradas o política no disponible';
 const badge=(s,t)=>{const kind=s==='COMPRA CONDICIONAL'?'up':s==='COMPRA CON PRECAUCIÓN'?'caution':String(s||'').startsWith('VIGILAR COMPRA')?'watch':tone(t);const label=signalLabel(s||'SIN DATOS');const prefix=kind==='caution'?'△':kind==='up'?'▲':kind==='watch'?'◆':kind==='down'||/REDUCIR|SALIR/.test(label)?'▼':'●';return `<span class="pill ${kind}" aria-label="${esc(label)}"><span aria-hidden="true">${prefix}</span> ${esc(label)}</span>`;};
 const upcomingEarnings=x=>{
  const e=x?.earnings;if(!e?.date||!/^\d{4}-\d{2}-\d{2}$/.test(e.date))return null;
@@ -22,78 +21,98 @@ const upcomingEarnings=x=>{
  return n>=0?{...e,days_until:n}:null;
 };
 const eventHtml=x=>{
- const e=upcomingEarnings(x), n=e?.days_until, st=String(x?.earnings_status||dataset?.assets?.find(a=>a.ticker===x?.ticker)?.earnings_status||'');
- if(typeof n==='number'&&n>=0){
-   const when=e.time_label?' · '+e.time_label:'';
-   const old=e.stale?' · dato de caché de '+e.cache_age_days+' días':'';
-   const title=esc(e.date+when+' — fecha indicativa ('+(e.source||'calendario gratuito')+old+'); verificar en relaciones con inversores');
-   if(n<=14){
-     return `<span class="balance-alert ${n<=7?'urgent':'soon'}" title="${title}">⚠ ${esc(day(e.date))} · ${n===0?'HOY':'en '+n+'d'}${e.time==='BMO'?' · AM':e.time==='AMC'?' · PM':''}</span>`;
-   }
-   return `<span class="muted" title="${title}">${esc(day(e.date))}</span>`;
- }
- if(st.startsWith('ETF')) return '<span class="muted" title="Los ETF no publican balances">ETF</span>';
- if(st.startsWith('SIN FECHA')) return '<span class="muted" title="Consultado: sin fecha futura verificable en las fuentes disponibles; revisar en relaciones con inversores">s/f</span>';
- return '<span class="muted" title="Fecha no verificada: no consultada en esta corrida">—</span>';
+ if(x.earnings_is_etf)return '<span class="muted">ETF</span>';
+ const e=upcomingEarnings(x);
+ if(!e)return '<span class="muted" title="Fecha no verificada en Nasdaq y Yahoo Finance">Sin dato</span>';
+ const soon=e.sessions!=null && e.sessions<ruleValue('earnings_sessions');
+ const source=esc([e.source,e.time_label,e.stale?'Caché de '+e.cache_age_days+' días':'', 'Fecha indicativa'].filter(Boolean).join(' · '));
+ return `<span class="${soon?'balance-alert urgent':e.stale?'balance-alert soon':'muted'}" title="${source}">${soon?'⚠ ':''}${day(e.date)}${e.sessions!=null?'<small>'+fmt(e.sessions)+' ruedas'+(e.stale?' · caché':'')+'</small>':''}</span>`;
 };
-const barScore=(x)=>{const v=visibleScore(x);return v==null?'<span class="muted">—</span>':`<span class="score ${v>=(ruleValue('thresholds.buy')??Infinity)?'good':v<35?'bad':''}">${esc(v)}</span>`;};
+const barScore=(x)=>{const v=visibleScore(x);return v==null?'<span class="muted">—</span>':`<span class="score ${v>=(ruleValue('entry')??Infinity)?'good':v<ruleValue('exit')?'bad':''}">${fmt(v)}</span>`;};
 const day=(s)=>{if(!s)return '—';try{return new Date(s+'T12:00:00').toLocaleDateString('es-AR')}catch(e){return s}};
-const group=s=>{s=String(s||'');if(s==='COMPRA CONDICIONAL'||s==='COMPRA CON PRECAUCIÓN')return 'compra';if(s.startsWith('VIGILAR COMPRA'))return 'vigilancia';if(s.includes('REDUCIR')||s.includes('SALIR'))return 'venta';if(s.includes('MANTENER'))return 'esperar';if(s.includes('SIN DATOS')||s.includes('SUBYACENTE')||s.includes('VIEJOS'))return 'sindatos';return 'esperar'};
+const group=s=>{s=String(s||'');if(s==='COMPRA CONDICIONAL'||s==='COMPRA CON PRECAUCIÓN')return 'compra';if(s==='ESPERAR RETROCESO')return 'vigilancia';if(s.includes('REDUCIR')||s.includes('SALIR'))return 'venta';if(s.includes('MANTENER'))return 'esperar';if(s.includes('SIN DATOS')||s.includes('SUBYACENTE')||s.includes('VIEJOS'))return 'sindatos';return 'esperar'};
 function setTab(t){view=t;document.querySelectorAll('.tab').forEach(x=>{x.classList.toggle('active',x.dataset.tab===t);x.setAttribute('aria-current',x.dataset.tab===t?'page':'false')});[['acciones','pageAcciones'],['rebotes','pageRebotes'],['sectores','pageSectores'],['cartera','pageCartera'],['simulador','pageSimulador'],['metodo','pageMetodo']].forEach(([k,id])=>$(id).classList.toggle('hidden',k!==t));if(t==='cartera')renderTracked();}
 function baseline(){return {meta:{source:'Catálogo local · pendiente de ejecución inicial',universe_size:0,mapped_us:0,download_coverage:0},macro:{state:'NO VERIFICADO'},assets:[],sectors:[]}}
-function renderHeader(){const m=dataset.meta||{};const a=dataset.assets||[];const generated=m.generated_at_ar?new Date(m.generated_at_ar):null;const age=generated?(Date.now()-generated.getTime())/(3600000):9999;const coverage=Number(m.download_coverage||0);
- const fresh=generated&&age<=36&&age>=-1;const banner=$('criticalBanner');
- if(!generated){banner.className='critical bad';banner.textContent='Sin actualización real todavía. Ejecutá la acción de GitHub «Actualizar radar CEDEARs» para cargar precios USD y señales. Hasta entonces NO hay recomendaciones.'}
- else if(!fresh){banner.className='critical bad';banner.textContent='ATENCIÓN: última actualización de hace '+Math.max(0,Math.round(age))+' horas. Revisá GitHub Actions; no operes basándote en señales desactualizadas.'}
- else{banner.className='critical ok';banner.textContent='Indicadores sobre cierres diarios de EE.UU. en dólares. Señales informativas: no son órdenes ni reemplazan validación de BYMA y fundamentales.'}
- $('macroValue').textContent=dataset.macro?.state||'—';$('macroValue').style.color=dataset.macro?.state==='FAVORABLE'?'#5ee1c2':dataset.macro?.state==='DEFENSIVO'?'#f27b80':'#f6c16b';
- const policy=dataset.risk_policy_paper||{};
- $('macroSub').textContent=policyText(policy)+' · '+(dataset.macro?.vix!=null?'VIX '+fmt(dataset.macro.vix):'sin VIX verificable');
- const ready=a.filter(x=>group(x.signal)==='compra').length,watch=a.filter(x=>group(x.signal)==='vigilancia').length;
- $('buyCount').textContent=ready;$('buyCaption').textContent=watch+' candidatas en vigilancia (no son compras)';$('assetCount').textContent=m.universe_size||a.length;
- $('mappedCount').textContent=(m.mapped_us||0)+' con subyacente USA candidato';$('coverageCount').textContent=generated?fmt(coverage)+'%':'Sin datos';
- $('heroLast').textContent=generated?'Inicio del corte: '+argTime(m.generated_at_ar)+' ARG':'Pendiente de primer corte';
- const ec=m.earnings_coverage||{};$('footerSource').textContent=(m.source||'Sin fuente')+' · '+(m.generated_at_ar?'corte '+new Date(m.generated_at_ar).toLocaleString('es-AR'):'sin datos')+(ec.stocks?' · balances con fecha: '+ec.with_date+'/'+ec.stocks:'');
- $('liveIndicator').innerHTML=generated&&fresh?'<i style="background:#2bd5bc"></i>Última ejecución registrada':'<i></i>Datos pendientes';
- $('trackedCount').textContent=tracked.size;
+
+const precise=v=>v==null?'—':Number(v).toLocaleString('es-AR',{maximumFractionDigits:6});
+const timeFor=x=>x?.last_at||x?.data?.last_at;
+const stale=x=>!x?.data||x.fresh===false||!Number.isFinite(Date.parse(timeFor(x)))||
+ (Date.now()-Date.parse(timeFor(x)))>3600000*(ruleValue('stale_hours')??36);
+const action=x=>stale(x)?badge(x?.data?'DESACTUALIZADO':'SIN DATOS','neutral'):badge(x.signal,x.tone);
+const sizing=x=>x.size_factor==null?'—':fmt(x.size_factor*100)+'%';
+const latestLabel=x=>timeFor(x)?argTime(timeFor(x)):'Sin dato';
+const localLabel=x=>x.local?('ARS '+fmt(x.local.ars/1e6)+' M'+(x.local.stale?' · anterior':'')):'Sin dato';
+const atrLabel=v=>v==null?'—':(v>0?'+':'')+fmt(v)+' ATR';
+function renderHeader(){
+ const m=dataset.meta||{}, a=dataset.assets||[], macro=dataset.macro||{};
+ const valid=a.filter(x=>!stale(x)), healthy=valid.length>0;
+ const banner=$('criticalBanner');
+ const last=m.completed_at_utc||m.generated_at_utc;
+ $('liveIndicator').innerHTML='<i></i> '+(healthy?'Corte disponible':'Revisar datos');
+ $('heroLast').textContent=last?'Última publicación · '+argTime(last)+' ARG':'Sin publicación';
+ $('assetCount').textContent=fmt(a.length);
+ $('mappedCount').textContent=fmt(a.filter(x=>x.liquid).length)+' con volumen local suficiente';
+ $('buyCount').textContent=fmt(valid.filter(x=>x.entry&&x.liquid&&!m.rules?.hedges?.includes(x.usa)).length);
+ $('buyCaption').textContent='Entradas con liquidez local · sin coberturas';
+ $('coverageCount').textContent=fmt(m.download_coverage)+'%';
+ $('macroValue').textContent=macro.state||'Sin dato';
+ $('macroSub').textContent='VIX '+fmt(macro.vix)+' · Riesgo '+fmt(macro.factor!=null?100*macro.factor:null)+'%';
+ $('footerSource').textContent=(m.rules_version||'')+' · '+(m.source||'Sin datos');
+ $('liquidLabel').textContent='Promedio de '+fmt(m.rules?.liquidity_sessions)+' ruedas desde ARS '+fmt(m.rules?.min_cedear_ars);
+ banner.className='critical '+(healthy?'ok':'bad');
+ banner.textContent=healthy?'Cierre de señales del '+day(m.paper_snapshot_day)+' · '+fmt(valid.length)+' lecturas vigentes. '+(a.length-valid.length)+' instrumentos sin lectura reciente o sin mapeo USA.':'Datos desactualizados o incompletos. '+(refreshError||'Revisá la fecha de cierre y GitHub Actions.');
+ $('sourceStatus').innerHTML=Object.entries({...sourceStates,...m.sources}).map(([k,v])=>`<span><b>${esc(k)}</b> ${esc(v)}</span>`).join('');
 }
 function fillFilters(){const ss=[...new Set((dataset.assets||[]).map(x=>x.sector).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
  const sector=$('sectorFilter').value;
  $('sectorFilter').innerHTML='<option value="">Todos los sectores</option>'+ss.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');$('sectorFilter').value=ss.includes(sector)?sector:'';}
 function renderAssets(){const q=$('searchInput').value.toLowerCase().trim(),sector=$('sectorFilter').value,sig=$('signalFilter').value,sort=$('sortFilter').value;
- let arr=(dataset.assets||[]).filter(x=>(!q||(x.ticker||'').toLowerCase().includes(q)||(x.usa||'').toLowerCase().includes(q)||(x.sector||'').toLowerCase().includes(q))&&(!sector||x.sector===sector)&&(!sig||group(x.signal)===sig));
+ let arr=(dataset.assets||[]).filter(x=>(!q||(x.ticker||'').toLowerCase().includes(q)||(x.usa||'').toLowerCase().includes(q)||(x.sector||'').toLowerCase().includes(q))&&(!sector||x.sector===sector)&&(!sig||(stale(x)?'sindatos':group(x.signal))===sig)&&(!$('liquidOnly').checked||x.liquid));
  const importance=x=>({compra:0,vigilancia:1,esperar:2,venta:3,sindatos:4}[group(x.signal)]??5);
  arr.sort((a,b)=>sort==='ticker'?a.ticker.localeCompare(b.ticker):sort==='worst'?(visibleScore(a)??Infinity)-(visibleScore(b)??Infinity):sort==='priority'||sort==='signal'?importance(a)-importance(b)||(visibleScore(b)??-Infinity)-(visibleScore(a)??-Infinity):(visibleScore(b)??-Infinity)-(visibleScore(a)??-Infinity));
  $('rowCount').textContent=arr.length+' / '+(dataset.assets||[]).length+' instrumentos';
- const visible=arr.slice(0,400);
- $('assetRows').innerHTML=visible.length?visible.map(x=>`<tr tabindex="0" data-ticker="${esc(x.ticker)}"><td data-label="Activo">${esc(x.ticker)}<span class="ticker-sub">${esc(x.usa||'NO APLICA')} · ${esc(x.sector)}</span></td><td data-label="Precio USA USD">${usd(x.data?.price)}</td><td data-label="SMA21 D"><span class="${x.data?.cross_up21?'sma21-up':x.data?.cross_down21?'sma21-down':'muted'}">${usd(x.data?.ma21)}</span><span class="ticker-sub">${esc(x.data?.sma21_state||'—')}</span></td><td data-label="RSI14 · MACD">${fmt(x.data?.rsi14d)}<span class="ticker-sub">MACD ${fmt(x.data?.macd_hist_d)}</span></td><td data-label="Score decisión">${barScore(x)}<span class="ticker-sub">${esc(x.candidate?.level||x.data?.rank_level||'')}</span></td><td class="c-opt" data-label="RVOL20">${fmt(x.data?.rvol20)}x</td><td data-label="Balance">${eventHtml(x)}</td><td class="c-opt" data-label="Tendencia">${esc(x.data?.trend||'NO VERIFICADO')}</td><td data-label="Señal">${badge(x.signal,x.tone)}</td></tr>`).join(''):'<tr><td colspan="9" style="padding:30px">No hay resultados para estos filtros.</td></tr>';
+
+ const visible=arr;
+ $('assetRows').innerHTML=visible.map(x=>{
+   const d=x.data||{};
+   return `<tr tabindex="0" data-ticker="${esc(x.ticker)}">
+   <td>${esc(x.ticker)}<span class="ticker-sub">${esc(x.usa||'Sin mapeo')} · ${esc(x.sector)}</span></td>
+   <td>${barScore(x)}</td>
+   <td>${action(x)}<small>${x.entry&&!stale(x)?esc(x.kind)+' · '+sizing(x):d.extended&&!stale(x)?'Al volver · '+sizing(x):''}</small></td>
+   <td>${usd(d.price)}${x.quote?'<small class="tentative">'+usd(x.quote.price)+' provisorio</small>':''}</td>
+   <td>${atrLabel(d.dist21_atr)}<small>${usd(d.ma21)}${d.sma21_age==null?'':' · '+fmt(d.sma21_age)+' r'}</small></td>
+   <td>${fmt(d.rsi14d)}<small>${fmt(d.macd_hist_d)}</small></td><td>${eventHtml(x)}</td>
+   <td>${esc(d.trend)}<small>${d.floor200?'Rebote en SMA200':''}</small></td>
+   <td>${fmt(d.rvol20)}×</td><td class="${x.liquid?'':'muted'}">${localLabel(x)}</td>
+   <td>${esc(latestLabel(x))}${x.quote?'<small>Provisorio '+esc(argTime(x.quote.at))+'</small>':''}<small class="tentative">${esc((x.quality||[]).join(' · '))}</small></td></tr>`;
+ }).join('')||'<tr><td colspan="11">Sin coincidencias.</td></tr>';
  $('assetRows').querySelectorAll('tr[data-ticker]').forEach(el=>{const act=()=>openDetails('asset',el.dataset.ticker);el.onclick=act;el.onkeydown=(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}}});}
+
 function renderRebounds(){
- const root=$('reboundRows');if(!root)return;
- const rows=Array.isArray(dataset?.rebounds)?dataset.rebounds:[];
- if(!rows.length){root.innerHTML='<tr><td colspan="10">No hay rebotes que superen TODOS los filtros y R:R >=2 en el corte vigente. No se fuerzan oportunidades.</td></tr>';return}
- root.innerHTML=rows.slice(0,8).map(x=>`<tr>
-  <td><strong>${esc(x.cedear||x.ticker)}</strong><span class="ticker-sub">${esc(x.ticker)}</span></td>
-  <td>${fmt(x.drop_from_high_pct)}%</td><td>${fmt(x.rsi14)}</td>
-  <td>${fmt(x.distance_atr)} ATR</td>
-  <td><small>${esc(x.turn_signal)}</small><span class="ticker-sub">${esc(x.structure)}</span></td>
-  <td>${usd(x.target_usd)}<span class="ticker-sub">${esc(x.target_type)}</span></td>
-  <td>${usd(x.stop_usd)}<span class="ticker-sub">7 ruedas máximo</span></td>
-  <td><strong>${fmt(x.rr)}R</strong></td>
-  <td><small>${esc(x.earnings_status||'No verificado')}</small></td>
-  <td><span class="rebound-risk">EXPERIMENTAL · ALTO RIESGO</span></td>
- </tr>`).join('');
+ const rows=dataset.assets.filter(a=>dataset.rebounds?.includes(a.ticker)&&!stale(a));
+ $('reboundRows').innerHTML=[false,true].map(weak=>{
+   const group=rows.filter(a=>a.data.weak===weak);
+   return `<h3 class="paper-subtitle">${weak?'Bajo SMA200 · riesgo mayor':'Sobre SMA200 · retroceso en tendencia'} · ${group.length}</h3>`+
+    (group.length?`<div class="tablebox"><table><thead><tr><th>CEDEAR</th><th>Puntaje</th><th>RSI previo → hoy</th><th>SMA21 previa → hoy</th><th>Gatillo</th><th>Tamaño</th><th>Stop · objetivo</th><th>Balance</th><th>Señal</th></tr></thead><tbody>${group.map(x=>{
+      const d=x.data;
+      return `<tr data-rebound="${esc(x.ticker)}"><td><button class="linkbutton">${esc(x.ticker)}</button></td><td>${barScore(x)}</td><td>${fmt(d.prior_rsi)} → ${fmt(d.rsi14d)}</td>
+      <td>${atrLabel(d.prior_dist)} → ${atrLabel(d.dist21_atr)}</td><td>${esc(d.trigger)}</td><td>${x.entry?sizing(x):'—'}</td>
+      <td>${usd(d.invalid_usd)} · ${usd(d.target_usd)}</td><td>${eventHtml(x)}</td><td>${action(x)}${x.liquid?'':' · Sin volumen suficiente o verificable'}</td></tr>`;
+    }).join('')}</tbody></table></div>`:'<p class="muted">Sin giros confirmados en esta categoría.</p>');
+ }).join('');
+ for(const el of $('reboundRows').querySelectorAll('[data-rebound]'))el.onclick=()=>openDetails('asset',el.dataset.rebound);
 }
+
 function renderTop5(){
  const root=$('top5Cards');
- const arr=(Array.isArray(dataset.top5)?dataset.top5:[]).map(x=>({...x,score_decision:visibleScore((dataset.assets||[]).find(a=>a.ticker===x.ticker)||{...x,data:x})})).sort((a,b)=>(visibleScore(b)??-Infinity)-(visibleScore(a)??-Infinity));
- $('top5Generated').textContent=dataset.meta?.generated_at_ar?'Corte '+new Date(dataset.meta.generated_at_ar).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}):'Sin corte válido';
- if(!arr.length){root.innerHTML='<p class="muted">No hay ranking confiable en este corte. Verificá la actualización y la liquidez.</p>';return;}
+ const arr=(dataset.top5||[]).map(t=>dataset.assets.find(a=>a.ticker===t)).filter(x=>x&&!stale(x));
+ $('top5Generated').textContent='Cierre '+day(dataset.meta?.paper_snapshot_day);
+ if(!arr.length){root.innerHTML='<p class="muted">Sin entradas recientes con liquidez verificada.</p>';return;}
  root.innerHTML=arr.map((x,i)=>`<article class="top5-card" data-top5="${esc(x.ticker)}" tabindex="0" role="button" aria-label="Ver ficha de ${esc(x.ticker)}">
-  <div class="top5-heading"><span class="top5-number">${i+1}</span><div><h3>${esc(x.ticker)} <small>${esc(x.usa)}</small></h3><small>${esc(x.sector)}</small></div><strong class="top5-score">${esc(visibleScore(x))}<span>/100</span></strong></div>
-  <div class="top5-pills"><span class="top5-tag">${esc(x.tag)}</span>${badge(x.signal)}${eventHtml(x)}</div>
-  <div class="top5-stats"><div><span>Último cierre USD</span><strong>${usd(x.price)}</strong></div><div><span>SMA21 diario</span><strong>${usd(x.ma21)}</strong></div><div><span>RVOL20</span><strong>${fmt(x.rvol20)}x</strong></div><div><span>RS vs SPY (20r)</span><strong>${x.relative_spy20==null?'—':fmt(x.relative_spy20)+' pp'}</strong></div><div><span>RS vs QQQ (20r)</span><strong>${x.relative_qqq20==null?'—':fmt(x.relative_qqq20)+' pp'}</strong></div><div><span>Penalización</span><strong>${x.rank_penalty?'−'+fmt(x.rank_penalty)+' pts':'0 pts'}</strong></div><div><span>Invalidación ref.</span><strong>${usd(x.invalid_usd)}</strong></div></div>
-  <div class="top5-footer"><span>${esc(x.candidate?.level||x.rank_level||'Revisar setup')}</span><span>Ver ficha ›</span></div>
+  <div class="top5-heading"><span class="top5-number">${i+1}</span><div><h3>${esc(x.ticker)} <small>${esc(x.usa)}</small></h3><small>${esc(x.sector)}</small></div><strong class="top5-score">${fmt(visibleScore(x))}<span>/100</span></strong></div>
+  <div class="top5-pills">${action(x)}${eventHtml(x)}</div>
+  <div class="top5-stats"><div><span>Cierre USD</span><strong>${usd(x.data.price)}</strong></div><div><span>Dist. SMA21</span><strong>${atrLabel(x.data.dist21_atr)}</strong></div><div><span>RVOL20</span><strong>${fmt(x.data.rvol20)}×</strong></div><div><span>RS vs SPY · 20 r</span><strong>${signedPct(x.data.rs_spy20)}</strong></div></div>
+  <div class="top5-footer"><span>${esc(x.kind)} · ${sizing(x)} del riesgo</span><span>Ver ficha ›</span></div>
  </article>`).join('');
  root.querySelectorAll('[data-top5]').forEach(el=>{
    const act=()=>openDetails('asset',el.dataset.top5);
@@ -101,35 +120,43 @@ function renderTop5(){
  });
 }
 
-function renderSectors(){const arr=[...(dataset.sectors||[])].sort((a,b)=>(visibleScore(b)??-1)-(visibleScore(a)??-1));$('sectorCards').innerHTML=arr.length?arr.map(x=>`<article class="sector-card" data-sector="${esc(x.sector)}" tabindex="0"><div class="sector-heading"><div><h3>${esc(x.sector)}</h3><small>ETF proxy: ${esc(x.proxy)} · USD</small></div><div class="sector-score">${visibleScore(x)??'—'}<span>/100</span></div></div><div class="meter"><span style="width:${Math.min(100,Math.max(0,visibleScore(x)??0))}%"></span></div><p class="sector-info">${esc(x.data?.trend||'Sin lectura')} · RSI14 ${fmt(x.data?.rsi14d)} · ROC20 ${fmt(x.data?.roc20)}%</p><div class="sector-action">${badge(x.signal,x.tone)}<span class="muted">Detalle ›</span></div></article>`).join(''):'<p class="muted">Pendiente del primer corte automático.</p>';
+function renderSectors(){const arr=[...(dataset.sectors||[])].sort((a,b)=>(visibleScore(b)??-1)-(visibleScore(a)??-1));$('sectorCards').innerHTML=arr.length?arr.map(x=>`<article class="sector-card" data-sector="${esc(x.sector)}" tabindex="0"><div class="sector-heading"><div><h3>${esc(x.sector)}</h3><small>ETF proxy: ${esc(x.proxy)} · USD</small></div><div class="sector-score">${fmt(visibleScore(x))}<span>/100</span></div></div><div class="meter"><span style="width:${Math.min(100,Math.max(0,visibleScore(x)??0))}%"></span></div><p class="sector-info">${esc(x.data?.trend||'Sin lectura')} · RSI14 ${fmt(x.data?.rsi14d)} · ROC20 ${fmt(x.data?.roc20)}%</p><div class="sector-action">${action(x)}<span class="muted">Detalle ›</span></div></article>`).join(''):'<p class="muted">Pendiente del primer corte automático.</p>';
  $('sectorCards').querySelectorAll('[data-sector]').forEach(el=>{const act=()=>openDetails('sector',el.dataset.sector);el.onclick=act;el.onkeydown=(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}}});}
-function renderTracked(){const arr=(dataset.assets||[]).filter(x=>tracked.has(x.ticker));$('trackedCount').textContent=tracked.size;$('watchRows').innerHTML=arr.length?arr.map(x=>`<div class="watch-card" data-watch="${esc(x.ticker)}" tabindex="0"><div><h3>${esc(x.ticker)} · ${esc(x.usa||'sin USD')}</h3><small>${esc(x.sector)}</small></div><div>${badge(x.signal,x.tone)}</div><div class="muted">Score ${visibleScore(x)??'—'}/100 · cierre ${day(x.data?.date)}</div></div>`).join(''):'<p class="muted">Todavía no marcaste instrumentos. Elegí un ticker en «Acciones y ETFs» y tocá «Seguir».</p>';$('watchRows').querySelectorAll('[data-watch]').forEach(el=>{el.onclick=()=>openDetails('asset',el.dataset.watch);el.onkeydown=e=>{if(e.key==='Enter'){openDetails('asset',el.dataset.watch)}}})}
-function detailContent(x,type){const d=x.data||{},ticker=type==='sector'?x.proxy:x.ticker,name=type==='sector'?x.sector:x.ticker;
- const isAsset=type==='asset';const title=isAsset?`${esc(name)} <span style="color:#7fc0c0;font-size:15px">/ ${esc(x.usa||'sin subyacente')}</span>`:esc(name);
- const what=x.reasons&&x.reasons.length?x.reasons:['Sin histórico suficiente para interpretar el activo'];
- let plan='No hay gatillo automático confirmado. Esperar confluencia diaria/4H y validación del mercado.';
- if(group(x.signal)==='compra')plan='Entrada eventual en 3 tramos 40% / 35% / 25%, sólo tras confirmar reacción, volumen y concentración de cartera.';
- if(x.signal==='COMPRA CON PRECAUCIÓN')plan='Compra con precaución. Política simulada: '+policyText(x.risk_plan_paper||ruleValue('policy_prudent'))+'. Entradas en partes con confirmación. Los gaps pueden superar el stop.';
- const earnings=upcomingEarnings(x);
- const balanceInfo=isAsset?'<div class="detail-note"><strong>Próximo balance:</strong> '+(earnings ? esc(day(earnings.date)+(earnings.time_label?' · '+earnings.time_label:'')+' (dentro de '+earnings.days_until+' días) — '+earnings.status) : esc(x.earnings_status||'Fecha sin verificar'))+'. Fuente: '+esc(earnings?earnings.source+(earnings.stale?' · dato de caché de '+earnings.cache_age_days+' días':''):'calendarios gratuitos (Nasdaq y Yahoo Finance)')+'; fecha indicativa, contrastar en IR. Consultá las condiciones pendientes del motor vigente.</div>':'';
- const candidateInfo='<div class="detail-note"><strong>Elegibilidad del motor vigente:</strong> '+esc(signalLabel(x.signal))+' · vigilancia desde '+fmt(ruleValue('thresholds.watch'))+'; compra desde '+fmt(ruleValue('thresholds.buy'))+' con filtros; prioridad desde '+fmt(ruleValue('thresholds.priority'))+'. <strong>Condiciones pendientes:</strong> '+esc((x.vetoes||[]).join(' · ')||'sin vetos; revisar el gatillo indicado en la señal')+'. El puntaje ordena oportunidades; el gatillo y el riesgo definen la posibilidad de entrada.</div>';
- const penaltyInfo='<details class="detail-note score-diagnostic"><summary>Diagnóstico del score</summary><p>Score técnico anterior: '+fmt(d.score)+' · Score habilitación vigente (criterio previo): '+fmt(d.rank_score_signal)+'. Valores diagnósticos; no son el puntaje visible.</p><p>Penalizaciones: '+esc((d.rank_penalty_reasons||[]).join(' · ')||'ninguna')+' · descuento '+fmt(d.rank_penalty)+' puntos.</p></details>';
- const rp=x.risk_plan_paper;
- const riskPlan=isAsset&&rp?'<div class="detail-note"><strong>Régimen de exposición SIMULADA:</strong> '+esc(rp.mode)+' · posición máxima '+usd(rp.max_position_usd)+' · reserva '+fmt(rp.reserve_pct)+'% · stop de referencia '+(rp.stop_pct==null?'sin nuevas compras':fmt(rp.stop_pct)+'%')+'. No es una instrucción a tu broker.</div>':'';
- const objective=d.target_2r!=null?`${usd(d.target_2r)} (2R) · ${usd(d.target_3r)} (3R)`:'No definido: la relación riesgo/beneficio aún no es adecuada.';
- const riskNote=isAsset?`<div class="detail-note"><strong>Operabilidad BYMA pendiente:</strong> este motor NO certifica ratio, listado vigente, liquidez, spread ni disponible en Bull/IOL. Confirmá <a class="mini-link" target="_blank" rel="noopener noreferrer" href="https://www.byma.com.ar/productos/productos-financieros/cedears">el PDF oficial de BYMA</a> antes de cualquier orden. Los indicadores son del subyacente USA en USD.</div>`:'<div class="detail-note">El ETF es proxy de fortaleza sectorial. La señal sectorial no convierte automáticamente cada CEDEAR del grupo en compra.</div>';
- return `<div class="detail-top"><span class="eyebrow">${isAsset?'CEDEAR · SUBYACENTE EN USD':'ROTACIÓN Y LIDERAZGO SECTORIAL'}</span><h2>${title}</h2><p>${esc(isAsset?x.sector:'ETF proxy de EE.UU.: '+x.proxy)} · Último cierre confirmado ${day(d.date)}</p><div class="detail-badges">${badge(x.signal,x.tone)} ${badge(d.trend||'SIN TENDENCIA','neutral')} <span class="score-label">Score ${esc(visibleScore(x)??'—')}/100</span></div><div class="detail-price">${usd(d.price)}<small>del activo en EE.UU., no del CEDEAR en ARS</small></div></div>
+function renderTracked(){const arr=(dataset.assets||[]).filter(x=>tracked.has(x.ticker));$('trackedCount').textContent=tracked.size;$('watchRows').innerHTML=arr.length?arr.map(x=>`<div class="watch-card" data-watch="${esc(x.ticker)}" tabindex="0"><div><h3>${esc(x.ticker)} · ${esc(x.usa||'sin USD')}</h3><small>${esc(x.sector)}</small></div><div>${action(x)}</div><div class="muted">Score ${fmt(visibleScore(x))}/100 · cierre ${esc(latestLabel(x))} ARG</div></div>`).join(''):'<p class="muted">Todavía no marcaste instrumentos. Elegí un ticker en «Acciones y ETFs» y tocá «Seguir».</p>';$('watchRows').querySelectorAll('[data-watch]').forEach(el=>{el.onclick=()=>openDetails('asset',el.dataset.watch);el.onkeydown=e=>{if(e.key==='Enter'){openDetails('asset',el.dataset.watch)}}})}
+
+function detailContent(x,type){
+ const d=x.data||{}, isAsset=type==='asset';
+ const metric=(key,value)=>`<div class="detail-metric"><label>${esc(key)}</label><strong>${esc(value)}</strong></div>`;
+ const families=Object.entries(ruleValue('family_caps')||{}).map(([name,cap])=>`<div><span>${esc(name)}</span><meter min="0" max="${fmt(cap)}" value="${Number(d[name])||0}"></meter><b>${fmt(d[name])} / ${fmt(cap)}</b></div>`).join('');
+ return `<div class="detail-top"><span class="eyebrow">${isAsset?'CEDEAR · USD':'SECTOR · ETF'} · ${esc(x.usa||x.proxy)}</span><h2>${esc(isAsset?x.ticker:x.sector)} · ${usd(d.price)}</h2>
+ <p>Último dato confirmado · ${esc(latestLabel(x))} ARG · ${esc(x.sector)}</p>
+ ${x.quote?'<p class="tentative">Provisorio · '+usd(x.quote.price)+' · '+esc(argTime(x.quote.at))+' ARG</p>':''}
+ <div class="detail-badges">${action(x)} ${badge(d.trend||'SIN TENDENCIA','neutral')} <span class="score-label">Score ${fmt(visibleScore(x))}/100</span></div></div>
  ${scoreSpectrum(x)}
+ <div class="families">${families}</div>
  <section class="score-history-panel"><h3>Evolución del puntaje</h3><div id="scoreHistory" aria-live="polite">Cargando historial del puntaje…</div></section>
  <section id="priceChart" class="price-chart" aria-live="polite">Cargando gráfico…</section>
- <div class="detail-metrics"><div class="detail-metric"><label>SMA21 · USD</label><strong>${usd(d.ma21)}</strong><small class="${d.cross_up21?'sma21-up':d.cross_down21?'sma21-down':'muted'}">${esc(d.sma21_state||'Sin lectura')}</small></div>
- <div class="detail-metric"><label>Edad sobre SMA21</label><strong>${d.sma21_age==null?'—':fmt(d.sma21_age)+' ruedas'}</strong></div>
- <div class="detail-metric"><label>Pendiente SMA21 (3r)</label><strong class="${d.sma21_slope_pct3<0?'sma21-down':'sma21-up'}">${d.sma21_slope_pct3==null?'—':fmt(d.sma21_slope_pct3)+'%'}</strong></div>
- <div class="detail-metric"><label>RSI14 · Δ 3 ruedas</label><strong class="${d.rsi_delta3<0?'sma21-down':'sma21-up'}">${d.rsi_delta3==null?'—':fmt(d.rsi_delta3)+' pts'}</strong></div>
- <div class="detail-metric"><label>MACD hist. · Δ 3r</label><strong class="${d.macd_delta3_pct<0?'sma21-down':'sma21-up'}">${d.macd_delta3_pct==null?'—':fmt(d.macd_delta3_pct)+'% del precio'}</strong></div><div class="detail-metric"><label>SMA20 · USD</label><strong>${usd(d.ma20)}</strong></div><div class="detail-metric"><label>SMA50 · USD</label><strong>${usd(d.ma50)}</strong></div><div class="detail-metric"><label>SMA200 · USD</label><strong>${usd(d.ma200)}</strong></div><div class="detail-metric"><label>RSI14 diario</label><strong>${fmt(d.rsi14d)}</strong></div><div class="detail-metric"><label>MACD hist. D</label><strong>${fmt(d.macd_hist_d)}</strong></div><div class="detail-metric"><label>RSI21 semanal</label><strong>${fmt(d.rsi21w)}</strong></div><div class="detail-metric"><label>RSI21 mensual</label><strong>${fmt(d.rsi21m)}</strong></div><div class="detail-metric"><label>ADX14 diario</label><strong>${fmt(d.adx14)}</strong></div><div class="detail-metric"><label>RS vs SPY (20r)</label><strong>${d.rs_spy20==null?'—':fmt(d.rs_spy20)+' pp'}</strong></div><div class="detail-metric"><label>RS vs QQQ (20r)</label><strong>${d.rs_qqq20==null?'—':fmt(d.rs_qqq20)+' pp'}</strong></div><div class="detail-metric"><label>Volumen confirmado</label><strong>${fmt(d.volume_confirm_score)}/100</strong></div><div class="detail-metric"><label>RVOL20</label><strong>${fmt(d.rvol20)}x</strong></div><div class="detail-metric"><label>Volumen 20r USD</label><strong>${d.dollar_volume20==null?'—':usd(d.dollar_volume20)}</strong></div><div class="detail-metric"><label>OBV (10 ruedas)</label><strong>${d.obv_up10==null?'—':d.obv_up10?'Confirmando':'Sin confirmar'}</strong></div><div class="detail-metric"><label>Extensión / ATR14</label><strong>${fmt(d.stretch_atr20)} ATR</strong></div></div>
- <div class="detail-section"><h3>Por qué aparece esta señal</h3><ul>${what.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
- <div class="detail-section"><h3>Plan informativo / control de riesgo</h3><p>${esc(plan)}</p><div class="detail-metrics"><div class="detail-metric"><label>Nivel de referencia / soporte</label><strong>${usd(d.ma20)}</strong></div><div class="detail-metric"><label>Invalidación de referencia</label><strong>${usd(d.invalid_usd)}</strong></div><div class="detail-metric" style="grid-column:span 2"><label>Objetivos hipotéticos desde cierre USD</label><strong>${esc(objective)}</strong></div></div><p class="muted">La invalidación es aproximada: revisar estructura 4H/diaria y catalizadores. Los objetivos R son escenarios, no pronósticos.</p></div>
- ${candidateInfo} ${penaltyInfo} ${balanceInfo} ${riskPlan} ${riskNote}<p class="muted" style="font-size:11px">Calidad: último cierre USD ${day(d.date)} · Macroeconomía: ${esc(dataset.macro?.state||'NO VERIFICADO')} · fuente: Yahoo/yfinance.</p>
+ <div class="detail-section"><h3>Lectura de la señal</h3><ul>${[...(x.quality||[]),...(x.reasons||[])].map(t=>'<li>'+esc(t)+'</li>').join('')}</ul></div>
+ <div class="detail-metrics">
+ ${[21,50,200].map(n=>metric('SMA'+n+' · '+usd(d['ma'+n]),atrLabel(d['dist'+n+'_atr']))).join('')}
+ ${metric('Último cruce al alza · SMA21',d.since_up==null?'Sin cruce':fmt(d.since_up)+' ruedas')}
+ ${metric('Última pérdida · SMA21',d.since_down==null?'Sin cruce':fmt(d.since_down)+' ruedas')}
+ ${metric('Último apoyo · SMA200',d.since_floor==null?'Sin apoyo':fmt(d.since_floor)+' ruedas')}
+ ${metric('Avance 5 ruedas',atrLabel(d.advance_atr))}${metric('Variación 20 ruedas',signedPct(d.roc20))}
+ ${metric('RSI · D / S / M',[d.rsi14d,d.rsi21w,d.rsi21m].map(fmt).join(' / '))}
+ ${metric('MACD hist. · D / S / M',[d.macd_hist_d,d.macd_hist_w,d.macd_hist_m].map(fmt).join(' / '))}
+ ${metric('Estocástico · ADX14',fmt(d.stoch)+' · '+fmt(d.adx14))}
+ ${metric('Pendiente SMA21 · 3 r',atrLabel(d.slope21_atr))}
+ ${metric('Cambio RSI · MACD en 3 r',fmt(d.delta_rsi)+' · '+fmt(d.delta_macd))}
+ ${metric('RS vs QQQ · 20 r',signedPct(d.rs_qqq20))}
+ ${metric('RVOL20 · RS vs SPY',fmt(d.rvol20)+'× · '+signedPct(d.rs_spy20))}
+ </div>
+ <div class="detail-section"><h3>Escenario al precio de cierre</h3>
+ <p>${x.entry&&!stale(x)?esc(x.kind)+' · '+sizing(x)+' del riesgo base antes de aplicar la macro.':d.extended?'Tamaño al primer retroceso · '+sizing(x)+' del riesgo base.':'Niveles de referencia para estudiar.'} La simulación ajusta el stop y el objetivo al precio de ejecución.</p>
+ <div class="detail-metrics">${metric('ATR14',usd(d.atr14))}${metric('Stop inicial',usd(d.invalid_usd))}${metric('Objetivo · '+fmt(x.tp_r)+' R',usd(d.target_usd))}${metric('Beta · 63 ruedas',fmt(d.beta))}</div>
+ ${isAsset?`<p>Volumen local · ${localLabel(x)} al ${day(x.local?.date)} · ${x.liquid?'Dentro del universo simulado':'Volumen insuficiente o sin verificar'}</p>
+ <p>Balance · ${eventHtml(x)} ${esc(x.earnings?.source||'')} ${esc(x.earnings?.time_label||'')}</p>`:''}
+ <p class="muted">Fuente · Yahoo Finance. Las fechas son indicativas. Verificá vigencia y ratio en BYMA.</p></div>
  ${isAsset?`<div class="detail-buttons"><button id="trackingButton" class="btn">${tracked.has(x.ticker)?'✓ Dejar de seguir':'＋ Seguir / mi lista'}</button><button id="goSheet" class="btn btn-outline">Ver reglas</button></div>`:''}`;
 }
 let chartRequest=0;
@@ -149,7 +176,7 @@ function chartSVG(series,levels={}){
  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Precio diario, SMA21, SMA50, SMA200 e invalidación"><title>Últimas ${n} ruedas completas · subyacente USD</title>`;
  for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4;svg+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#28404a"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" fill="#a5b9c5" font-size="11">${esc(chartMoney(v))}</text>`;}
  for(const k of keys){let path='',connected=false;series[k].forEach((v,i)=>{if(valid(v)){path+=`${connected?'L':'M'}${x(i)},${y(v)} `;connected=true;}else connected=false;});svg+=`<path d="${path}" fill="none" stroke="${colors[k]}" stroke-width="${k==='c'?2.2:1.3}"/>`;}
- for(const [k,label,color] of [['invalid_usd','Invalidación','#f27b80'],['target_2r','Objetivo 2R','#5ee1c2'],['target_3r','Objetivo 3R','#5ee1c2']]){
+ for(const [k,label,color] of [['invalid_usd','Invalidación','#f27b80'],['target_usd','Objetivo','#5ee1c2']]){
   const v=levels[k];if(valid(v)&&v>=lo&&v<=hi)svg+=`<line data-level="${k}" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${color}" stroke-dasharray="5 4"/><text x="${L+8}" y="${y(v)-5}" fill="${color}" font-size="11">${label} · ${esc(chartMoney(v))}</text>`;
  }
  for(const i of [...new Set([0,Math.round((n-1)/3),Math.round(2*(n-1)/3),n-1])])svg+=`<text x="${x(i)}" y="${H-14}" text-anchor="middle" fill="#a5b9c5" font-size="11">${short(series.d[i])}</text>`;
@@ -158,7 +185,7 @@ function chartSVG(series,levels={}){
   const dx=(W-L-R)/(n-1),left=Math.max(L,x(i)-dx/2),right=Math.min(W-R,x(i)+dx/2);
   svg+=`<rect x="${left}" y="${T}" width="${right-left}" height="${H-T-B}" fill="transparent" tabindex="0" data-chart-tip="${esc(text)}" aria-label="${esc(text)}"><title>${esc(text)}</title></rect>`;
  }
- return svg+'</svg><div class="chart-legend"><span>Cierre</span><span style="color:#5ee1c2">SMA21</span><span style="color:#f6c16b">SMA50</span><span style="color:#9f9aff">SMA200</span><span style="color:#f27b80">┄ Invalidación</span><span style="color:#5ee1c2">┄ Objetivos 2R/3R dentro del rango</span></div><div class="chart-tooltip">Pasá el cursor o usá Tab para ver cada rueda.</div>';
+ return svg+'</svg><div class="chart-legend"><span>Cierre</span><span style="color:#5ee1c2">SMA21</span><span style="color:#f6c16b">SMA50</span><span style="color:#9f9aff">SMA200</span><span style="color:#f27b80">┄ Invalidación</span><span style="color:#5ee1c2">┄ Objetivo dentro del rango</span></div><div class="chart-tooltip">Pasá el cursor o usá Tab para ver cada rueda.</div>';
 }
 async function loadChart(asset,type){
  const request=++chartRequest,host=$('priceChart'),name=chartFile(type==='sector'?asset.proxy:asset.usa);
@@ -166,9 +193,7 @@ async function loadChart(asset,type){
  const current=()=>request===chartRequest&&host===$('priceChart')&&$('detailModal').open;
  if(!name){host.textContent='Gráfico no disponible en este corte';return;}
  try{
-  const response=await fetch('./charts/'+name+'?v='+encodeURIComponent(dataset.meta?.generated_at_utc||''));
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();if(!current())return;
+  const data=await readJson('./charts/'+name);if(!current())return;
   host.innerHTML=chartSVG(data,asset.data||{});
   const tooltip=host.querySelector('.chart-tooltip');
   for(const el of host.querySelectorAll('[data-chart-tip]'))for(const event of ['mouseenter','focus'])el.addEventListener(event,()=>{tooltip.textContent=el.dataset.chartTip;});
@@ -217,9 +242,7 @@ async function loadScoreHistory(asset){
  if(!name){host.innerHTML='<p>El historial comenzará con el próximo corte publicado.</p>';return;}
  if(!/^(assets|sectors)-[A-Za-z0-9._-]+\.json$/.test(name)){host.textContent='Historial no disponible en este corte';return;}
  try{
-  const response=await fetch('./scores/'+name+'?v='+encodeURIComponent(dataset.meta?.generated_at_utc||''));
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();if(!current())return;
+  const data=await readJson('./scores/'+name);if(!current())return;
   host.innerHTML=scoreHistorySVG(data);
   const tip=host.querySelector('.score-tooltip');
   for(const el of host.querySelectorAll('[data-score-tip]'))for(const event of ['mouseenter','focus','click'])el.addEventListener(event,()=>{tip.textContent=el.dataset.scoreTip;});
@@ -227,7 +250,7 @@ async function loadScoreHistory(asset){
 }
 function scoreSpectrum(asset){
  const score=visibleScore(asset),valid=typeof score==='number'&&Number.isFinite(score)&&score>=0&&score<=100;
- return '<div class="score-spectrum"><div class="spectrum-labels"><span>Menor fortaleza</span><span>Mayor fortaleza</span></div><div class="spectrum-track" '+(valid?'role="meter" aria-label="Puntaje de decisión" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+score+'"':'')+'>'+(valid?'<span class="spectrum-marker" style="left:'+score+'%"></span>':'')+'</div><p>Lectura gradual del mismo puntaje. La señal combina fortaleza, condiciones de entrada y riesgo; mejorar el puntaje no habilita por sí solo una compra.</p></div>';
+ return '<div class="score-spectrum"><div class="spectrum-labels"><span>Menor fortaleza</span><span>Mayor fortaleza</span></div><div class="spectrum-track" '+(valid?'role="meter" aria-label="Puntaje de decisión" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+score+'"':'')+'>'+(valid?'<span class="spectrum-marker" style="left:'+score+'%"></span>':'')+'</div><p>Lectura gradual del mismo puntaje. La señal combina fortaleza, condiciones de entrada y riesgo.</p></div>';
 }
 
 function openDetails(type,key){const x=type==='asset'?(dataset.assets||[]).find(v=>v.ticker===key):(dataset.sectors||[]).find(v=>v.sector===key);if(!x)return;selected={type,key};$('detailBody').innerHTML=detailContent(x,type);$('detailModal').showModal();loadChart(x,type);loadScoreHistory(x);const b=$('trackingButton');if(b)b.onclick=()=>{if(tracked.has(x.ticker))tracked.delete(x.ticker);else tracked.add(x.ticker);try{localStorage.setItem(storeKey,JSON.stringify([...tracked]))}catch(e){}renderHeader();renderTracked();b.textContent=tracked.has(x.ticker)?'✓ Dejar de seguir':'＋ Seguir / mi lista';};if($('goSheet'))$('goSheet').onclick=()=>{ $('detailModal').close();setTab('metodo')};}
@@ -281,7 +304,7 @@ function linePaper(points, fills=[], initial=2000){
  const eventName=v=>String(v||'').replace(/COMPRA\s+\d+\s*\/\s*\d+/gi,'COMPRA');
  const events=new Map();
  for(const f of fills||[]){const k=dateKey(f.date);if(!events.has(k))events.set(k,[]);events.get(k).push(f);}
- const values=[initial,...a.map(p=>p.equity)],min=Math.min(...values),max=Math.max(...values);
+ const values=[initial,...a.map(p=>p.equity),...a.filter(p=>finite(p.spy)).map(p=>Number(p.spy))],min=Math.min(...values),max=Math.max(...values);
  const margin=Math.max(initial*.01,(max-min)*.12,1);
  const nice=v=>{const n=10**Math.floor(Math.log10(v));return [1,2,2.5,5,10].find(k=>k*n>=v-1e-10)*n;};
  let step=nice((max-min+2*margin)/4),lo=Math.floor((min-margin)/step)*step;
@@ -292,7 +315,7 @@ function linePaper(points, fills=[], initial=2000){
  const num=v=>Number(v).toFixed(2);
  const titleAt=p=>{
    const ops=(events.get(p.date)||[]).map(f=>eventName(f.action)+' · '+(finite(f.shares)?Number(f.shares).toLocaleString('es-AR',{maximumFractionDigits:6}):'—')+' acc. · '+(finite(f.amount_usd)?money(f.amount_usd):'monto no informado'));
-   return shortDate(p.date)+' · Patrimonio '+money(p.equity)+' · Efectivo '+(finite(p.cash)?money(p.cash):'no informado')+' · Diferencia '+signed(p.equity-initial)+' · '+(ops.length?ops.join('; '):'Sin operaciones');
+   return shortDate(p.date)+' · Patrimonio '+money(p.equity)+' · SPY '+(finite(p.spy)?money(p.spy):'—')+' · Efectivo '+(finite(p.cash)?money(p.cash):'no informado')+' · Diferencia '+signed(p.equity-initial)+' · '+(ops.length?ops.join('; '):'Sin operaciones');
  };
  let svg=`<svg class="paper-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Patrimonio simulado por rueda, con referencia al capital inicial"><title>${esc('Patrimonio simulado · '+shortDate(a[0].date)+' a '+shortDate(a.at(-1).date))}</title>`;
  svg+='<text x="16" y="22" fill="#b7cbdc" font-size="13">Patrimonio (US$)</text>';
@@ -302,6 +325,7 @@ function linePaper(points, fills=[], initial=2000){
  svg+=`<text x="${(L+R)/2}" y="310" text-anchor="middle" fill="#b7cbdc" font-size="13">Rueda (fecha)</text><line x1="${L}" y1="${num(yy(initial))}" x2="${R}" y2="${num(yy(initial))}" stroke="#b9c8d6" stroke-dasharray="6 5"/><text x="${L+8}" y="${num(yy(initial)-12)}" fill="#d4e0eb" font-size="12">${esc('Capital inicial '+money(initial))}</text>`;
  const segment=(x1,y1,x2,y2,color)=>`<path d="M${num(x1)} ${num(yy(y1))} L${num(x2)} ${num(yy(y2))}" stroke="${color}" stroke-width="2.8" fill="none"/>`;
  for(let i=1;i<a.length;i++){
+   if(finite(a[i-1].spy)&&finite(a[i].spy))svg+=segment(xx(i-1),a[i-1].spy,xx(i),a[i].spy,'#8eaaff');
    const v=a[i-1].equity,w=a[i].equity,x=xx(i-1),z=xx(i);
    if((v-initial)*(w-initial)<0){const cross=x+(initial-v)*(z-x)/(w-v);svg+=segment(x,v,cross,initial,v>=initial?'#48d7bd':'#f27b80')+segment(cross,initial,z,w,w>=initial?'#48d7bd':'#f27b80');}
    else svg+=segment(x,v,z,w,(v+w)/2>=initial?'#48d7bd':'#f27b80');
@@ -309,72 +333,75 @@ function linePaper(points, fills=[], initial=2000){
  for(let i=0;i<a.length;i++){
    const p=a[i],x=xx(i),y=yy(p.equity),title=esc(titleAt(p));
    svg+=`<circle cx="${num(x)}" cy="${num(y)}" r="4" fill="${p.equity>=initial?'#48d7bd':'#f27b80'}" tabindex="0"><title>${title}</title></circle>`;
-   const types=[...new Set((events.get(p.date)||[]).map(f=>String(f.action).includes('STOP')?'stop':String(f.action).startsWith('COMPRA')?'buy':'sell'))];
+   const types=[...new Set((events.get(p.date)||[]).map(f=>String(f.reason||f.action).includes('STOP')?'stop':String(f.action).startsWith('COMPRA')?'buy':'sell'))];
    types.forEach((type,j)=>{const dx=x+(j-(types.length-1)/2)*15,dy=y+18;
      const shape=type==='stop'?`<rect x="${num(dx-4)}" y="${num(dy-4)}" width="8" height="8" fill="#f6c16b">`:type==='buy'?`<path d="M${num(dx)} ${num(dy-5)} l5 9 h-10 Z" fill="#48d7bd">`:`<path d="M${num(dx)} ${num(dy+5)} l5 -9 h-10 Z" fill="#f27b80">`;
      svg+=shape+`<title>${title}</title>`+(type==='stop'?'</rect>':'</path>');});
  }
  const last=a.at(-1);
  svg+=`<text x="${R+12}" y="${num(yy(last.equity)+4)}" fill="${last.equity>=initial?'#48d7bd':'#f27b80'}" font-size="14" font-weight="700">${esc(money(last.equity))}</text></svg>`;
- return '<div class="paper-chart-scroll">'+svg+'</div><div class="paper-legend"><span>┄ Capital inicial</span><span class="sma21-up">▲ Compra · patrimonio sobre el inicial</span><span class="sma21-down">▼ Venta · patrimonio bajo el inicial</span><span>■ Stop loss</span></div><p class="paper-graph-caption">'+esc('De '+shortDate(a[0].date)+' a '+shortDate(last.date)+' · Patrimonio final '+money(last.equity)+' · Variación '+signed(last.equity-initial))+'</p>';
+ return '<div class="paper-chart-scroll">'+svg+'</div><div class="paper-legend"><span style="color:#8eaaff">━ SPY</span><span>┄ Capital inicial</span><span class="sma21-up">▲ Compra · patrimonio sobre el inicial</span><span class="sma21-down">▼ Venta · patrimonio bajo el inicial</span><span>■ Stop loss</span></div><p class="paper-graph-caption">'+esc('De '+shortDate(a[0].date)+' a '+shortDate(last.date)+' · Patrimonio final '+money(last.equity)+' · Variación '+signed(last.equity-initial))+'</p>';
 }
+
 function renderPaper(){
- const root=$('paperStatus');
- if(!paper){root.className='paper-status paper-warn';root.textContent='Todavía no hay ledger simulado publicado, o no se pudo recuperar el archivo. No inventamos operaciones.';return;}
- const p=paper, pos=p.open_positions||[], closed=[...(p.closed_trades||[])].reverse(),fills=[...(p.fills||[])].reverse();
- const valid=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
- const money=v=>valid(v)?'US$ '+Number(v).toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:2}):'—';
- const signed=v=>valid(v)?(v<0?'−':v>0?'+':'')+money(Math.abs(v)):'—';
- const pct=v=>valid(v)?(v<0?'−':v>0?'+':'')+Math.abs(v).toLocaleString('es-AR',{maximumFractionDigits:2})+'%':'—';
- const qty=v=>valid(v)?Number(v).toLocaleString('es-AR',{maximumFractionDigits:6}):'—';
- const num=v=>valid(v)?Number(v):null;
- const sum=(arr,fn)=>arr.reduce((n,x)=>n+(num(fn(x))??0),0);
- const ratio=(a,b)=>valid(a)&&valid(b)&&b>0?100*a/b:null;
- const color=v=>!valid(v)?'':v>=0?'sma21-up':'sma21-down';
- const clean=v=>String(v||'').replace(/COMPRA\s+\d+\s*\/\s*\d+/gi,'COMPRA').replace(/AGREGAR TRAMO/gi,'AGREGAR ACCIONES').replace(/\bTRAMOS?\b/gi,'partes');
- const sub=t=>`<span class="ticker-sub">${esc(t)}</span>`;
- const td=(v,cls='')=>`<td class="paper-num ${cls}">${esc(v)}</td>`;
- const date=v=>esc(String(v||'').includes('T')?new Date(v).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hourCycle:'h23',dateStyle:'short',timeStyle:'short'}):day(v));
- const period=(a,b)=>{const short=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v))?String(v).slice(8,10)+'/'+String(v).slice(5,7)+(String(a).slice(0,4)!==String(b).slice(0,4)?'/'+String(v).slice(2,4):''):'—';return esc(short(a)+' → '+short(b));};
- const initial=num(p.initial_capital_usd)??2000,equity=num(p.equity_usd),cash=num(p.cash_usd);
- const invested=sum(pos,x=>x.market_value_usd),cost=sum(pos,x=>valid(x.shares)&&valid(x.avg_cost_usd)?x.shares*x.avg_cost_usd:null),floating=sum(pos,x=>x.unrealized_usd);
- const result=equity===null?null:equity-initial, n=Number(p.closed_count)||0, partial=Number(p.partial_exit_count)||0;
- const outdated=Date.now()-Date.parse((p.last_closed_session||'')+'T23:59:59Z')>6*86400000;
- root.className='paper-status'+(outdated?' paper-warn':'');
- root.textContent=(outdated?'Registro con último cierre antiguo. ':'')+'Cartera 100% ficticia · seguimiento diario · se ejecuta al OPEN siguiente · no son órdenes reales'+(p.unpriced_symbols?.length?' · Valuaciones pendientes: '+p.unpriced_symbols.join(', '):'');
- $('paperCut').textContent='Última rueda registrada: '+day(p.last_closed_session);
- $('paperEquity').textContent=money(equity);$('paperEquitySub').textContent='Capital inicial '+money(initial);
- $('paperCash').textContent=money(cash);$('paperCashSub').textContent=(equity>0?fmt(ratio(cash,equity))+'%':'—')+' del patrimonio';
- $('paperInvested').textContent=money(invested);$('paperInvestedSub').textContent=pos.length+' posiciones · '+(equity>0?fmt(ratio(invested,equity))+'%':'—')+' del patrimonio';
- $('paperReturn').textContent=signed(result)+' ('+pct(p.return_pct)+')';$('paperReturn').className=color(result);
- $('paperReturnSub').textContent='Realizado '+signed(p.realized_pnl_usd)+' · Flotante '+signed(floating);
- $('paperTrades').textContent=n+' '+(n===1?'cerrada':'cerradas')+' · '+partial+' '+(partial===1?'parcial':'parciales');
- $('paperTradesSub').textContent=n>=10&&valid(p.win_rate_pct)?'Acierto '+fmt(p.win_rate_pct)+'%':'sin dato útil todavía (hay '+n+' de 10)';
- $('paperDD').textContent=pct(p.max_drawdown_pct);
- $('paperGraph').innerHTML=linePaper(p.equity_history||[],p.fills||[],initial);
- if($('paperIntradayGraph')){$('paperIntradayGraph').innerHTML='';$('paperIntradayGraph').hidden=true;}
- const waiting=p.pending_orders||[];
- $('paperPending').innerHTML=waiting.length?waiting.map(x=>{
-   let action;
-   if(x.side==='BUY'){
-     const weight=[.40,.35,.25][Number(x.tranche)-1];
-     action=valid(x.budget)&&weight!==undefined?'COMPRA · hasta '+money(Number(x.budget)*weight):'COMPRA · importe no informado';
-   }else{
-     const position=pos.find(a=>a.usa===x.usa),fraction=Number(x.fraction??1);
-     action=(fraction<1?'VENTA PARCIAL '+qty(fraction*100)+'%':'VENTA TOTAL')+' · '+(position&&valid(position.shares)&&fraction>0&&fraction<=1?'≈ '+qty(position.shares*fraction)+' acc.':'cantidad no informada');
-   }
-   return `<tr><td>${date(x.issued_at||x.issued_day)}</td><td>${esc(x.ticker||x.usa)}</td><td>${esc(action)}</td><td>${esc(clean(x.reason))}</td></tr>`;
- }).join(''):'<tr><td colspan="4">Sin órdenes pendientes para la próxima apertura.</td></tr>';
- $('paperPositions').innerHTML=pos.length?pos.map(x=>{
-   const c=valid(x.shares)&&valid(x.avg_cost_usd)?x.shares*x.avg_cost_usd:null, r=ratio(x.unrealized_usd,c),distance=valid(x.stop_usd)&&x.last_price_usd>0?100*(x.stop_usd/x.last_price_usd-1):null;
-   return `<tr><td>${esc(x.ticker||x.usa)}${sub(x.usa)}</td>${td(qty(x.shares))}${td(money(x.avg_cost_usd))}${td(money(x.last_price_usd))}${td(money(x.market_value_usd))}${td(valid(ratio(x.market_value_usd,equity))?fmt(ratio(x.market_value_usd,equity))+'%':'—')}<td class="paper-num ${color(x.unrealized_usd)}">${esc(signed(x.unrealized_usd))}${sub(pct(r))}</td><td class="paper-num">${esc(money(x.stop_usd))}${sub(pct(distance)+' al último · '+(x.risk_mode||'No informado'))}</td><td>${date(x.entry_date)}${sub((x.sessions_held??'—')+' ruedas')}</td></tr>`;
- }).join('')+`<tr class="paper-totals"><th scope="row">Totales</th><td></td><td class="paper-num" colspan="2">${esc('Costo '+money(cost))}</td>${td(money(invested))}${td(equity>0?fmt(ratio(invested,equity))+'%':'—')}${td(signed(floating),color(floating))}<td colspan="2"></td></tr>`:'<tr><td colspan="9">Sin posiciones abiertas. El efectivo queda en reserva mientras no aparezcan condiciones.</td></tr>';
- $('paperClosed').innerHTML=closed.length?closed.map(x=>`<tr><td>${esc(x.ticker||x.usa||'—')}</td><td>${period(x.entry_date,x.exit_date)}${sub((x.holding_sessions??'—')+' ruedas')}</td>${td(qty(x.shares))}${td(money(x.cost_usd))}<td class="paper-num">${esc(money(x.exit_usd))}${sub('por acción')}</td><td class="paper-num ${color(x.pnl_usd)}">${esc(signed(x.pnl_usd))}${sub(pct(x.return_pct))}</td><td><strong>${esc(x.partial?'PARCIAL '+qty(x.exit_fraction_pct)+'%':'FINAL')}</strong>${sub(clean(x.reason))}</td></tr>`).join(''):'<tr><td colspan="7">Todavía no hubo salidas parciales ni finales simuladas.</td></tr>';
- $('paperFills').innerHTML=fills.length?fills.map(x=>`<tr><td>${date(x.timestamp||x.date)}</td><td>${esc(x.usa)}</td><td><span class="pill ${String(x.action).includes('STOP')?'down':String(x.action).startsWith('COMPRA')?'up':'hold'}">${esc(clean(x.action))}</span></td>${td(qty(x.shares))}${td(money(x.price_usd))}${td(money(x.amount_usd))}<td>${esc(clean(x.reason))}</td></tr>`).join(''):'<tr><td colspan="7">Sin operaciones: todavía no hay compras ni ventas ejecutadas en la simulación.</td></tr>';
+ const p=paper,stats=(dataset.statistics||[]).filter(s=>s.count>=Math.max(30,ruleValue('min_cases')||30));
+ const cash=v=>v==null?'—':'US$ '+Number(v).toLocaleString('es-AR',{maximumFractionDigits:2});
+ const signed=v=>v==null?'—':(v>=0?'+':'−')+cash(Math.abs(v));
+ const color=v=>v<0?'sma21-down':v>0?'sma21-up':'muted';
+ const no=(n,label)=>`<tr><td colspan="${n}">${esc(label)}</td></tr>`;
+ const smallDay=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'—';
+ const tag=x=>esc((x.hedge?'Cobertura · ':'')+(x.kind||'anterior'));
+ $('signalStats').innerHTML=stats.map(x=>`<tr><td>${esc(x.kind)}</td><td>${fmt(x.horizon)}</td><td>${fmt(x.count)}</td>
+  <td>${signedPct(x.net)}</td><td>${signedPct(x.spy)}</td><td class="${color(x.excess)}">${fmt(x.excess)} pp</td>
+  <td class="${color(x.r)}">${fmt(x.r)} R</td></tr>`).join('')||no(7,'Aún no hay 30 casos comparables por tipo y horizonte.');
+ if(!p){$('paperStatus').textContent='Sin corte verificable de la cartera. Las señales se actualizan por separado.';return;}
+ const start=p.initial_capital,invested=p.equity-p.cash,positions=p.positions||[],closed=p.closed_trades||[];
+ const benchmark=p.spy_equity,unpriced=p.unpriced_symbols||[];
+ const mismatch=p.snapshot_id!==dataset.meta?.snapshot_id;
+ const cutoff=p.observed_at?argTime(p.observed_at)+' ARG':day(p.valuation_session);
+ $('paperCut').textContent='Última rueda registrada · '+day(p.valuation_session)+' · Consulta '+cutoff;
+ $('paperStatus').textContent=[mismatch?'Atención, este corte difiere del radar.':'',p.provisional?'Valuación intradía provisoria.':'Valuación al cierre.',
+   p.execution_mode==='open'?'Ejecución a la apertura siguiente.':'Ejecución al precio observado en la rueda siguiente.',
+   unpriced.length?'Último precio conservado para '+unpriced.join(', ')+'.':'','Sólo simulación.'].filter(Boolean).join(' ');
+ $('paperEquity').textContent=cash(p.equity);
+ $('paperEquitySub').textContent='Capital inicial '+cash(start);
+ $('paperCash').textContent=cash(p.cash);
+ $('paperCashSub').textContent=fmt(100*p.cash/p.equity)+'% del patrimonio';
+ $('paperInvested').textContent=cash(invested);
+ $('paperInvestedSub').textContent=positions.length+' posiciones · '+fmt(100*invested/p.equity)+'%';
+ $('paperReturn').textContent=signed(p.equity-start);
+ $('paperReturnSub').textContent=signedPct(p.return_pct)+' neto';
+ $('paperTrades').textContent=fmt(closed.filter(x=>!x.partial).length);
+ $('paperTradesSub').textContent='Cierres · '+(p.fills||[]).length+' ejecuciones';
+ let peak=start,dd=0;
+ for(const x of p.equity_history){peak=Math.max(peak,x.equity);dd=Math.min(dd,100*(x.equity/peak-1));}
+ $('paperDD').textContent=signedPct(dd);
+ $('paperGraph').innerHTML=linePaper(p.equity_history,p.fills,start);
+ const kpi=(title,value,sub)=>`<div class="paper-stat"><span>${esc(title)}</span><strong>${esc(value)}</strong><small>${esc(sub)}</small></div>`;
+ $('paperRisk').innerHTML=kpi('SPY al cierre',cash(benchmark),benchmark==null?'Sin dato':signedPct(100*(benchmark/start-1)))+
+  kpi('Cartera vs SPY',benchmark==null?'—':signed(p.closed_equity-benchmark),'Mismo capital y cierre')+
+  kpi('Resultado principal',signed(p.core_pnl),'Sin cobertura')+kpi('Cobertura',signed(p.hedge_pnl),'Realizado y abierto')+
+  kpi('Rotación bruta',fmt(p.turnover_pct)+'%','Compras + ventas / capital inicial')+kpi('Costos simulados',cash(p.costs),'Acumulados desde v3');
+ $('paperCosts').textContent='Desde el '+day(p.since)+' · Comisiones '+cash(p.charges?.commission)+' · Spread estimado '+cash(p.charges?.spread)+' · Deslizamiento '+cash(p.charges?.slippage)+'. Cantidades equivalentes del subyacente en USD.';
+ const groups=(p.by_kind||[]).filter(x=>x.count>=Math.max(30,ruleValue('min_cases')||30));
+ $('tradeStats').textContent=groups.length?groups.map(x=>x.kind+' · '+x.count+' cierres · '+fmt(x.hit)+'% aciertos · '+signedPct(x.net)+' medio · '+fmt(x.r)+' R').join(' | '):'Se muestra cada estrategia al alcanzar 30 cierres comparables.';
+ $('paperPending').innerHTML=(p.pending_orders||[]).map(x=>`<tr><td>${day(x.issued_day)}</td><td>${esc(x.ticker)}</td><td>${x.side==='BUY'?'COMPRA':'VENTA'} · ${tag(x)}</td><td>${esc(x.reason)}</td></tr>`).join('')||no(4,'Sin órdenes pendientes.');
+ $('paperPositions').innerHTML=positions.map(x=>`<tr><td>${esc(x.ticker)}<small>${tag(x)}</small></td>
+  <td>${precise(x.shares)}</td><td>${cash(x.spent/x.shares)}<small>Costo ${cash(x.spent)}</small></td><td>${cash(x.last_mark)}<small>${day(x.last_mark_day)}</small></td>
+  <td>${cash(x.value)}</td><td>${fmt(100*x.value/p.equity)}%</td><td class="${color(x.pnl_usd)}">${signed(x.pnl_usd)} · ${signedPct(x.return_pct)}</td>
+  <td>${cash(x.stop_usd)} / ${cash(x.target)}</td><td>${day(x.entry_date)} · ${fmt(x.sessions_held)} r</td></tr>`).join('')||no(9,'Sin posiciones abiertas.');
+ $('paperClosed').innerHTML=[...closed].reverse().map(x=>`<tr><td>${esc(x.ticker||x.usa)}</td><td>${smallDay(x.entry_date)} → ${smallDay(x.exit_date)} · ${fmt(x.holding_sessions)} r</td>
+  <td>${precise(x.shares)}</td><td>${cash(x.cost_usd)}</td><td>${cash(x.proceeds_usd)}</td><td class="${color(x.pnl_usd)}">${signed(x.pnl_usd)} · ${signedPct(x.return_pct)}${x.r==null?'':' · '+fmt(x.r)+' R'}</td><td>${tag(x)} · ${esc(x.reason)}</td></tr>`).join('')||no(7,'Sin salidas registradas.');
+ $('paperFills').innerHTML=[...(p.fills||[])].reverse().map(x=>{
+  const time=x.at||x.timestamp;
+  const date=time&&/^\d{4}-\d\d-\d\dT/.test(time)?argTime(time):day(x.date)+(time?' · '+time:'');
+  return `<tr><td>${esc(date)}</td><td>${esc(x.ticker||x.usa)}</td><td>${esc(x.action)} · ${tag(x)}</td><td>${precise(x.shares)}</td><td>${cash(x.price_usd)}</td><td>${cash(x.amount_usd)}</td><td>${esc(x.reason)}</td></tr>`;
+ }).join('')||no(7,'Sin operaciones registradas.');
 }
-// One atomic refresh for every view. Keep the last complete cut during deploys/errors.
+// One atomic refresh per page, with independent source status.
+let sourceStates={};
 let refreshInFlight=false,lastChecked=null,refreshError='';
-const argTime=value=>new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',dateStyle:'short',timeStyle:'short'});
+const argTime=value=>new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',dateStyle:'short',timeStyle:'short',hour12:false});
 function scheduledSlots(now=new Date()){
  // Argentina uses UTC-3; cron uses the matching IANA timezone.
  const local=new Date(now.getTime()-3*3600000),slots=[];
@@ -382,65 +409,81 @@ function scheduledSlots(now=new Date()){
  for(let offset=-7;offset<=7;offset++){
   const day=new Date(midnight+offset*86400000),weekday=day.getUTCDay();
   if(weekday===0||weekday===6)continue;
-  slots.push(day.getTime()+19*3600000);
+  slots.push(day.getTime()+(13*60+3)*60000,day.getTime()+(18*60+5)*60000);
  }
  return {previous:slots.filter(t=>t<=now.getTime()).at(-1),next:slots.find(t=>t>now.getTime())};
 }
+
 function renderRefreshStatus(){
  const {previous,next}=scheduledSlots(),stamp=Date.parse(dataset?.meta?.generated_at_utc||'');
- const overdue=Number.isFinite(stamp)&&stamp<previous&&Date.now()-previous>10*60000;
- const status=$('refreshStatus');if(!status)return;
- status.textContent=(refreshError?'No se pudo renovar: '+refreshError+'. Se conserva el último corte. ':overdue?'Corte atrasado respecto del horario previsto. ':'')+
-  (dataset?.meta?.completed_at_utc?'Procesamiento terminado: '+argTime(dataset.meta.completed_at_utc)+' ARG. ':'')+
-  (lastChecked?'Consulta web: '+argTime(lastChecked)+' ARG. ':'')+
-  'Próximo inicio previsto: '+argTime(next)+' ARG. La publicación llega al terminar; GitHub puede demorar el inicio.';
+ const overdue=Number.isFinite(stamp)&&stamp<previous&&Date.now()-previous>15*60000;
+ $('refreshStatus').textContent=(refreshError?'Revisá las fuentes · '+refreshError+'. ':overdue?'Publicación demorada. ':'')+
+  (lastChecked?'Consulta web '+argTime(lastChecked)+' ARG. ':'')+'Próximo inicio previsto '+argTime(next)+' ARG. GitHub puede demorarse.';
 }
-async function loadPaper(stamp=Date.now(),signal){
- const r=await fetch('./paper.json?refresh='+stamp,{cache:'no-store',signal});
- if(!r.ok){if(r.status===404&&!paper)return null;throw new Error('Cartera HTTP '+r.status);}
- const j=await r.json();
- if(j.is_simulated!==true||j.initial_capital_usd!==2000)throw new Error('Estado inválido');
+
+async function readJson(file){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),10000);
+ try{
+   const r=await fetch(file+'?t='+Date.now(),{cache:'no-store',signal:controller.signal});
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   return await r.json();
+ }catch(e){
+   throw controller.signal.aborted?new Error('tiempo agotado (10 s)'):e;
+ }finally{clearTimeout(timer);}
+}
+async function loadRadar(){
+ const j=await readJson('./data.json');
+ if(!j?.meta?.snapshot_id||!Array.isArray(j.assets)||!j.assets.length||!Array.isArray(j.sectors)||
+  !j.meta.rules||!j.assets.every(x=>x?.ticker&&('score_decision' in x)&&
+   (x.score_decision===null||Number.isFinite(x.score_decision))))throw new Error('Radar inválido');
+ return j;
+}
+async function loadPaper(){
+ const j=await readJson('./paper.json');
+ if(j.is_simulated!==true||j.initial_capital!==2000||!j.snapshot_id||!Number.isFinite(j.equity)||
+   !Number.isFinite(j.cash)||!['positions','equity_history','pending_orders','closed_trades','fills'].every(k=>Array.isArray(j[k])))throw new Error('Cartera inválida');
  return j;
 }
 async function load({silent=false}={}){
  if(refreshInFlight)return;
  refreshInFlight=true;
+ const btn=$('refreshButton');
+ btn.disabled=true;btn.textContent='Actualizando…';
  if(!dataset)dataset=baseline();
- if(!silent){document.body.classList.add('is-loading');document.querySelector('main')?.setAttribute('aria-busy','true');}
- let loadError=null;
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+ if(!silent)document.querySelector('main').setAttribute('aria-busy','true');
  try{
- const requestStamp=Date.now();
- const [j,nextPaper]=await Promise.all([
-  fetch('./data.json?refresh='+requestStamp,{cache:'no-store',signal:controller.signal}).then(async r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}),
-  loadPaper(requestStamp,controller.signal)
- ]);
- if(!Array.isArray(j.assets)||!Array.isArray(j.sectors))throw new Error('Formato inválido');
- if((j.meta?.snapshot_id||nextPaper?.snapshot_id)&&j.meta?.snapshot_id!==nextPaper?.snapshot_id)throw new Error('publicación en curso: cortes distintos');
- const changed=(j.meta?.snapshot_id||j.meta?.generated_at_utc)!==(dataset.meta?.snapshot_id||dataset.meta?.generated_at_utc);
- // Si falla GitHub Actions y el sitio quedó con datos de una ejecución vieja,
- // se BLOQUEAN las señales de compra/venta, no alcanza sólo con un aviso arriba.
- const stamp=Date.parse(j.meta?.generated_at_utc||'');
- const batchStale=!Number.isFinite(stamp)||(Date.now()-stamp)/3600000>36;
- const staleDate=d=>!d||!Number.isFinite(Date.parse(d+'T23:59:59Z'))||(Date.now()-Date.parse(d+'T23:59:59Z'))/86400000>5;
- for(const x of [...j.assets,...j.sectors]){
-   if(batchStale||(x.data&&staleDate(x.data.date))){
-     x.signal='DATOS VIEJOS';x.tone='neutral';
-     x.reasons=['Señal suspendida: falta una actualización reciente del mercado estadounidense. Revisar GitHub Actions y fecha de cierre USA.'];
-   }
- }
- if(batchStale||j.assets.every(x=>x.data&&staleDate(x.data.date))){j.top5=[];j.rebounds=[];}
- dataset=j;paper=nextPaper;refreshError='';
- applyRules();fillFilters();renderHeader();renderTop5();renderAssets();renderRebounds();renderSectors();renderTracked();renderPaper();
- if(changed&&selected&&$('detailModal').open)openDetails(selected.type,selected.key);
- }catch(e){loadError=e;refreshError=e.message;
-  if(!dataset.meta?.generated_at_utc){renderHeader();renderAssets();renderPaper();$('criticalBanner').textContent='Sin datos. Error de lectura: '+loadError.message;}
+  const [radar,ledger]=await Promise.allSettled([loadRadar(),loadPaper()]);
+  const errors=[];
+  for(const [source,r] of [['Radar',radar],['Cartera',ledger]]){
+    sourceStates[source]=r.status==='fulfilled'?'OK':'Error · '+r.reason.message;
+    if(r.status==='rejected')errors.push(source+' · '+r.reason.message);
+  }
+  const id=dataset.meta.snapshot_id;
+  if(radar.value&&ledger.value&&radar.value.meta.snapshot_id!==ledger.value.snapshot_id){
+   errors.push('Publicación en curso, cortes distintos');
+   if(!id)dataset=radar.value;
+   sourceStates.Cartera='Esperando corte compatible';
+  }else{
+   if(radar.value)dataset=radar.value;
+   if(ledger.value)paper=ledger.value;
+  }
+  refreshError=errors.join(' · ');
+  applyRules();fillFilters();renderHeader();renderTop5();renderAssets();renderRebounds();renderSectors();renderTracked();renderPaper();
+  if(id!==dataset.meta.snapshot_id&&selected&&$('detailModal').open)openDetails(selected.type,selected.key);
+ }catch(e){
+   refreshError=e.message;
+   $('criticalBanner').textContent='No se pudo presentar este corte · '+refreshError;
  }finally{
-  controller.abort();clearTimeout(timeout);lastChecked=new Date();refreshInFlight=false;renderRefreshStatus();
-  document.body.classList.remove('is-loading');document.querySelector('main')?.setAttribute('aria-busy','false');
+  lastChecked=new Date();refreshInFlight=false;
+  btn.disabled=false;btn.textContent='↻ Actualizar';
+  document.body.classList.remove('is-loading');document.querySelector('main').setAttribute('aria-busy','false');
+  renderRefreshStatus();
  }
 }
 for(const el of document.querySelectorAll('.tab'))el.onclick=()=>setTab(el.dataset.tab);
+$('refreshButton').onclick=()=>load();
+$('liquidOnly').onchange=renderAssets;
 for(const id of ['searchInput','sectorFilter','signalFilter','sortFilter'])$(id).addEventListener(id==='searchInput'?'input':'change',renderAssets);
 $('detailModal').addEventListener('close',()=>{chartRequest++;scoreRequest++;});
 $('modalClose').onclick=()=>$('detailModal').close();$('detailModal').addEventListener('click',e=>{if(e.target===$('detailModal'))$('detailModal').close()});

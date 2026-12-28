@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Backtest exploratorio de las reglas DE PRODUCCIÓN, sin modificar señales.
+"""Backtest exploratorio de las reglas históricas v2, sin modificar señales.
 
-La señal se calcula al cierre de t con actualizar.compute/get_signal.
+La señal se calcula al cierre de t con legacy_v2.compute/get_signal.
 Una compra o salida confirmada al cierre se ejecuta al OPEN de t+1.
 Stop en la sesión siguiente o posterior, con gap adverso a precio de apertura.
 Datos: OHLCV ajustados de EE. UU. en USD (Yahoo/yfinance), nunca CEDEAR ARS.
@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from actualizar import compute, get_signal, read_catalog
+from legacy_v2 import compute, get_signal, read_catalog
 from radar_features import cautious_signal
 
 NY = ZoneInfo("America/New_York")

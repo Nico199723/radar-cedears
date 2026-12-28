@@ -8,7 +8,7 @@ from dataclasses import dataclass,asdict
 import math
 import numpy as np
 import pandas as pd
-from actualizar import rsi,macd_hist
+from legacy_v2 import rsi,macd_hist
 
 RULES_VERSION="rebound-0.1-experimental"
 PAPER_REBOUND=False       # Flag separado; el simulador vigente nunca lo importa.

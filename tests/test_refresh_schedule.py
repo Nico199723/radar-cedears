@@ -10,10 +10,13 @@ class RefreshScheduleTest(unittest.TestCase):
     def test_daily_close_schedule(self):
         workflow = (ROOT / '.github/workflows/actualizar.yml').read_text()
         crons = re.findall(r'cron: "([^"]+)"', workflow)
-        self.assertEqual(crons, ['0 22 * * 1-5'])
+        self.assertEqual(crons, ['3 16 * * 1-5','5 21 * * 1-5'])
         self.assertNotIn('timezone:', workflow)
-        self.assertEqual(int(crons[0].split()[1]) - 3, 19)
-        self.assertIn('Cierre diario · 19:00 ARG · lunes a viernes',
+        self.assertEqual([int(c.split()[1])-3 for c in crons],[13,18])
+        self.assertIn('cancel-in-progress: false',workflow)
+        self.assertIn('git pull --rebase origin main',workflow)
+        self.assertIn('radar-cierre-v3-',workflow)
+        self.assertIn('13:03 y 18:05 ARG · lunes a viernes',
                       (ROOT / 'docs/index.html').read_text())
 
     def test_single_snapshot_identifier(self):

@@ -43,7 +43,7 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(up,round(70*.30+80*.20+60*.30+20))
 
     def test_indice_mantiene_pesos_preexistentes(self):
-        from actualizar import compute
+        from legacy_v2 import compute
         from datetime import datetime,timezone
         with_21=compute(self.frame,datetime(2025,12,31,22,0,tzinfo=timezone.utc),is_stock=True)
         etf=compute(self.frame,datetime(2025,12,31,22,0,tzinfo=timezone.utc),is_stock=False)

@@ -18,9 +18,10 @@ on:
       - "requirements.txt"
       - ".github/workflows/actualizar.yml"
   schedule:
-    # Una corrida diaria después del cierre USA: 22:00 UTC = 19:00 ARG.
+    # 13:03 y 18:05 ARG. Se evita el pico del minuto cero.
     # GitHub puede demorar el inicio; la web informa el corte real.
-    - cron: "0 22 * * 1-5"
+    - cron: "3 16 * * 1-5"
+    - cron: "5 21 * * 1-5"
 
 permissions:
   contents: read
@@ -36,12 +37,25 @@ jobs:
   actualizar-y-publicar:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     environment:
       name: github-pages
       url: ${{ steps.deploy_primary.outputs.page_url || steps.deploy.outputs.page_url }}
     steps:
       - name: Descargar codigo
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Sincronizar main antes de generar Pages
+        run: git pull --rebase origin main
+      - name: Restaurar el último corte válido para fallas parciales
+        uses: actions/cache@v4
+        with:
+          path: docs/data.json
+          key: radar-cierre-v3-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            radar-cierre-v3-
       - name: Preparar Python
         uses: actions/setup-python@v5
         with:
@@ -61,7 +75,10 @@ jobs:
       - name: Tests del motor sin conexión
         run: python -m unittest discover -s tests -v
       - name: Descargar mercado USD, actualizar señales y cartera simulada
-        run: python scripts/actualizar.py
+        timeout-minutes: 20
+        run: |
+          set -e
+          python scripts/actualizar.py || { echo 'Reintentando luego de 25 segundos'; sleep 25; python scripts/actualizar.py; }
         env:
           GH_ACTIONS_TOKEN: ${{ github.token }}
       - name: Verificar y registrar el corte generado
@@ -72,7 +89,12 @@ jobs:
           d=json.loads(Path("docs/data.json").read_text())
           p=json.loads(Path("docs/paper.json").read_text())
           assert d["meta"]["snapshot_id"] == p["snapshot_id"], "Cortes distintos"
+          assert d["meta"]["production_consistency_count"]==0
+          assert d["meta"]["paper_snapshot_day"]==p["valuation_session"]
+          assert p["is_simulated"] and p["initial_capital"]==2000
           print(json.dumps({
+              "sources": d["meta"]["sources"],
+              "rules_version": d["meta"]["rules_version"],
               "snapshot_id": d["meta"]["snapshot_id"],
               "completed_at_utc": d["meta"].get("completed_at_utc"),
               "assets": len(d["assets"]),
