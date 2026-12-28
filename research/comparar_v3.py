@@ -7,7 +7,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from legacy_v2 import get_prices, last_complete_daily
+from actualizar import last_complete_daily
+from mercado import download
 from backtest import close_time, macro_history, normalize
 from decision_engine import decide as former, BUY_SIGNALS
 from legacy_v2 import compute as baseline
@@ -19,16 +20,18 @@ UNIVERSE="AAPL MSFT NVDA AMD AVGO GOOGL AMZN META ORCL PLTR JPM V KO WMT UNH XOM
 
 def run():
     now=datetime.now(timezone.utc)
-    frames=get_prices(UNIVERSE+["SPY","QQQ","^VIX"],now)
+    frames=download(UNIVERSE+["SPY","QQQ","^VIX"])
     frames={s:normalize(last_complete_daily(f,now)) for s,f in frames.items()}
     spy,q,v=(frames[s] for s in ("SPY","QQQ","^VIX"))
     macro=macro_history(spy,q,v)
     ix=spy.index[-CFG["oos_sessions"]:]
     observations=[]
+    omitted=[]
     results={"v2":[],"v3":[]}
     for sym in UNIVERSE:
         data=frames.get(sym)
         if data is None or not ix.isin(data.index).all() or len(data)<len(ix)+245:
+            omitted.append(sym)
             continue
         f=indicators(data,spy.Close)
         observations.extend(events(f,data,spy))
@@ -43,7 +46,7 @@ def run():
         print(sym,flush=True)
     if len(results["v3"])<12:
         raise ValueError("Muestra insuficiente")
-    summary={"inicio":str(ix[0].date()),"fin":str(ix[-1].date()),"activos":len(results["v3"]),
+    summary={"inicio":str(ix[0].date()),"fin":str(ix[-1].date()),"activos":len(results["v3"]),"omitidos":omitted,
              "señales":summarize(observations)}
     for v, record in results.items():
         equity=np.mean([r[0] for r in record],axis=0)

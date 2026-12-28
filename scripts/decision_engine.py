@@ -1,8 +1,4 @@
-"""Motor único: fortaleza gradual y controles de integridad separados.
-
-Score visible=rank_score: los score técnico y heredado son diagnósticos.
-El riesgo del mercado decide size; nunca descalifica sólo por SPY/QQQ<SMA50.
-"""
+"""Referencia histórica v2 para investigación y pruebas. El motor publicado vive en espectro.py."""
 from __future__ import annotations
 import math
 from dataclasses import dataclass

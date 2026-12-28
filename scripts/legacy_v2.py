@@ -1,8 +1,6 @@
 """Referencia histórica v2 para reproducir comparativas. Fuera de la publicación diaria."""
 from __future__ import annotations
-import logging
 import math
-import time
 from datetime import datetime
 import numpy as np
 import pandas as pd
@@ -165,31 +163,3 @@ def get_signal(row: dict | None, macro: str, fresh: bool) -> tuple[str,str,list[
     if sc>=54 and p>=m200:
         return "MANTENER / ESPERAR", "hold", reasons+["Estructura no rota; esperar señal nueva para ampliar"]
     return "ESPERAR", "wait", reasons+["No hay confluencia suficiente para entrada"]
-
-
-def get_prices(symbols: list[str], now:datetime) -> dict[str,pd.DataFrame]:
-    import yfinance as yf
-    out = {}
-    for off in range(0,len(symbols),18):
-        subset=symbols[off:off+18]
-        for retry in range(2):
-            try:
-                data=yf.download(subset,period="3y",interval="1d",group_by="ticker",auto_adjust=True,threads=6,progress=False,timeout=25,repair=False)
-                if data is None or data.empty:
-                    raise ValueError("Lote vacío")
-                for sym in subset:
-                    try:
-                        d=data[sym].copy() if isinstance(data.columns,pd.MultiIndex) else data.copy()
-                        if "Close" in d and d["Close"].notna().sum() >= 240:
-                            out[sym] = d
-                    except (KeyError, TypeError):
-                        continue
-                break
-            except Exception as exc:
-                logging.warning("Lote %d, intento %d: %s",off//18+1,retry+1,exc)
-                time.sleep(3 * (retry+1))
-        logging.info("Descargados %s/%s símbolos",len(out),len(symbols))
-        time.sleep(.7)
-    return out
-
-

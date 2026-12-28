@@ -235,7 +235,7 @@ def _is_stock(a: dict) -> bool:
 def earnings_for_universe(assets: list[dict], today: date, cache_path=None, priority=None,
                           fetch_nasdaq=fetch_nasdaq_day, fetch_yahoo_fn=fetch_yahoo,
                           days_ahead: int = DAYS_AHEAD, max_yahoo: int = MAX_YAHOO,
-                          pause: float = 0.25, sleep=_time.sleep) -> tuple[dict, dict]:
+                          pause: float = 0.25, sleep=_time.sleep, yahoo_seconds=None) -> tuple[dict, dict]:
     priority = {norm_symbol(s) for s in (priority or ())}
     stocks, etfs = [], set()
     for a in assets:
@@ -267,12 +267,19 @@ def earnings_for_universe(assets: list[dict], today: date, cache_path=None, prio
     # respaldo Yahoo: candidatos primero, luego los que nunca se consultaron, luego los vencidos
     queue.sort(key=lambda s: (s not in priority, s in cache, s))
     yahoo_queries = yahoo_errors = yahoo_no_future = 0
+    started=_time.monotonic()
+    consecutive=0
     for sym in queue[:max_yahoo]:
+        if yahoo_seconds is not None and (_time.monotonic()-started>=yahoo_seconds or consecutive>=MAX_CONSECUTIVE_FAILS):
+            logging.warning("Límite del calendario Yahoo. Se reutilizan las fechas verificadas")
+            break
         yahoo_queries += 1
         try:
             entry = fetch_yahoo_fn(sym, today)
+            consecutive=0
         except Exception as exc:
             yahoo_errors += 1
+            consecutive+=1
             logging.warning("Yahoo %s sin verificar: %s", sym, str(exc)[:100])
             sleep(pause)
             continue

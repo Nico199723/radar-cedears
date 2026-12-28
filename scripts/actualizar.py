@@ -51,6 +51,7 @@ ETF_SYMBOLS=set(SECTORS.values()) | {
     "COPX","URA","URNM","GLD","GDX","GDXJ","SLV","USO","UNG","DBA",
     "CORN","SOYB","IBIT","ETHA","EEM","EWZ","EWJ","EFA","IWM","DIA",
     "TLT","IEF","HYG","BND","TAN","LIT","KWEB","FXI","BITO","XOP",
+    "CIBR","ICLN","GSG","XME","XLC","XLU",
 }
 
 
@@ -113,6 +114,8 @@ def technical(frame,spy,stock,schedule):
         bars=bars[bars.index<=c.index[-1]]
         d["rsi21"+key]=number(rsi(bars,21).iloc[-1]) if len(bars)>=22 else None
         d["macd_hist_"+key]=number(macd(bars,6,13,5).iloc[-1],4) if len(bars)>=18 else None
+    d.update(slope21_atr=number((d["ma21"]-all_rows.ma21.iloc[-4])/d["atr14"]) if d.get("atr14") else None,
+             delta_rsi=number(all_rows.rsi14d.diff(3).iloc[-1]),delta_macd=number(all_rows.macd_hist_d.diff(3).iloc[-1]))
     return d,all_rows
 
 
@@ -126,6 +129,9 @@ def snapshots(catalog,frames,issues,local,schedule,latest,now,previous):
         if len(frame)<200: continue
         try:
             d,signal_series=technical(frame,spy,sym not in etfs,schedule)
+            q=frames.get("QQQ")
+            if q is not None and len(q)>20 and frame.index[-1]==q.index[-1] and frame.index[-21]==q.index[-21]:
+                d["rs_qqq20"]=number(100*((frame.Close.iloc[-1]/frame.Close.iloc[-21])/(q.Close.iloc[-1]/q.Close.iloc[-21])-1))
             history[sym]=d
             if sym in symbols and sym not in issues and sym not in CFG["hedges"]:
                 stats.extend(medicion.events(signal_series,frame,spy))
@@ -142,13 +148,14 @@ def snapshots(catalog,frames,issues,local,schedule,latest,now,previous):
     dates,report=earnings_for_universe(assets,now.astimezone(NY_TZ).date(),
         cache_path=ROOT/".cache"/"earnings.json",
         priority={k for k,v in history.items() if (v["score"] or 0)>=CFG["entry"]},
+        max_yahoo=len(catalog),yahoo_seconds=CFG["yahoo_calendar_seconds"],
         fetch_nasdaq=lambda d:mercado.retry(fetch_nasdaq_day,d,timeout=8),
         fetch_yahoo_fn=lambda sym,today:mercado.retry(fetch_yahoo,sym,today))
     def row(sym,stock,earnings,old):
         d=history.get(sym)
         warnings=issues.get(sym,[]) if d else ["Historial insuficiente" if sym else "Sin subyacente USA"]
         fresh=bool(d and not warnings and d["date"]==latest)
-        if not fresh and old.get("data") and old["data"].get("date","")<=(latest):
+        if not fresh and old.get("data") and old["data"].get("date","")<=latest:
             d=dict(old["data"],score=old["score_decision"])
         decision=decide(d,earnings,stock)
         if d:
@@ -191,7 +198,7 @@ def snapshots(catalog,frames,issues,local,schedule,latest,now,previous):
               sources={"USA ajustado":f"{healthy}/{len(symbols)} con cierre verificado",
                        "CEDEAR en ARS":f"{sum(bool(a['local'] and not a['local']['stale']) for a in assets)}/{len(assets)} con volumen",
                        "Nasdaq":f"{report['nasdaq_days_ok']}/{report['nasdaq_days_requested']} fechas",
-                       "Yahoo balances":f"{report['from_yahoo']} fechas · {report['yahoo_errors']} errores",
+                       "Yahoo balances":f"{report['from_yahoo']} fechas · errores {report['yahoo_errors']}",
                        "Balances":f"{report['with_date']}/{report['stocks']} acciones · {report['from_cache']} en caché"})
     return dict(meta=meta,macro=macro,assets=assets,sectors=sectors,statistics=measured,
                 rebounds=[a["ticker"] for a in assets if a["fresh"] and a["data"]["rebound"]],
@@ -234,6 +241,8 @@ def generate(catalog,preview=False):
     live_day=None
     quotes={}
     valid={s:f for s,f in frames.items() if s not in issues}
+    if issues:
+        logging.warning("Símbolos con alertas de calidad %s",issues)
     if today in schedule and schedule[today][0]<=at<schedule[today][1]:
         live_day=today
         wanted=set(state["positions"])|{x["usa"] for x in state["orders"]}|{"SPY","QQQ"}
@@ -254,6 +263,8 @@ def generate(catalog,preview=False):
         result["meta"]["sources"]["Intradía provisorio"]=f"{len(quotes)}/{len(wanted)} cotizaciones"
     else:
         result["meta"]["sources"]["Intradía"]="Fuera de rueda"
+    if not preview and previous.get("meta",{}).get("paper_snapshot_day","")>state["last_session"]:
+        raise RuntimeError("El libro no alcanza el último corte válido. Revisar los artefactos")
     state=cartera.process(state,valid,result["assets"],result["macro"]["factor"],list(schedule),
                            at.isoformat(),live_day,quotes)
     paper_public=cartera.summary(state,frames,live_day)

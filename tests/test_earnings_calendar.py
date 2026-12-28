@@ -86,6 +86,12 @@ class UniverseTests(unittest.TestCase):
         args.update(kw)
         return ec.earnings_for_universe(self.assets, today, self.cache, **args)
 
+    def test_yahoo_budget_does_not_hide_nasdaq_dates(self):
+        res,coverage=self.run_it(yahoo_seconds=0)
+        self.assertEqual(set(res),{"AAA","BBB"})
+        self.assertEqual(coverage["not_consulted"],1)
+        self.assertEqual(coverage["yahoo_queries"],0)
+
     def test_covers_universe_with_nasdaq_yahoo_and_skips_etfs(self):
         asked = []
 
