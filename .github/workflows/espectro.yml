@@ -5,6 +5,10 @@ on:
     paths:
       - 'config/radar.json'
       - 'scripts/espectro.py'
+      - 'scripts/mercado.py'
+      - 'scripts/cartera.py'
+      - 'scripts/actualizar.py'
+      - 'tests/radar_ui.py'
       - 'scripts/medicion.py'
       - 'research/comparar_v3.py'
       - '.github/workflows/espectro.yml'
@@ -52,3 +56,11 @@ jobs:
           print(d["meta"]["sources"],d["top5"],len(d["rebounds"]))
           assert d["meta"]["production_consistency_count"]==0
           PY
+      - run: pip install playwright
+      - run: python tests/radar_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-radar
+          path: ui/
+          retention-days: 3
