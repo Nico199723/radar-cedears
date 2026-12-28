@@ -5,19 +5,6 @@
 @media(max-width:980px){.summary{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:repeat(2,1fr)}.sector-grid,.method-grid,.watch-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:620px){.topbar{padding:0 15px;height:70px}.layout{padding:0 14px 40px}.hero{padding-top:37px}.hero h1{font-size:34px}.hero p{font-size:13px}.top-actions .linkbutton{display:none}.brand{font-size:14px}.brand-mark{width:36px;height:36px;font-size:20px}.brand small{font-size:8px}.live-indicator{font-size:10px}.summary{gap:8px}.stat{padding:14px;min-height:121px}.stat strong{font-size:24px}.stat-label{font-size:9px}.stat small{font-size:10px}.tabs{gap:16px}.tab{font-size:11px}.filters{grid-template-columns:1fr 1fr}.filters .search{grid-column:span 2}.sector-grid,.method-grid,.watch-grid{grid-template-columns:1fr}.detail-metrics{grid-template-columns:repeat(2,1fr)}.modal{padding:18px}.footer{padding:22px 14px;flex-direction:column}.footline{display:block}}
 
-/* Humor de mercado dentro de un desplegable al pie. */
-.martin-card{margin-top:17px;padding:20px 23px 17px;border:1px solid #52617d;background:linear-gradient(120deg,#1f263b 0%,#182134 65%,#172b36 100%);border-radius:12px;box-shadow:inset 3px 0 0 #bb9bff}
-.martin-heading,.martin-bottom{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.martin-eyebrow{font-size:10px;font-weight:800;letter-spacing:.14em;color:#c8b4ff}
-.martin-heading h2{font-size:17px;letter-spacing:-.02em;margin:4px 0 0;color:#f3eaff}
-.martin-count{font-variant-numeric:tabular-nums;color:#b4a7ce;font-size:11px;font-weight:750;border:1px solid #52617d;border-radius:20px;padding:6px 11px;white-space:nowrap}
-.martin-quote{font-size:clamp(15px,2vw,19px);line-height:1.48;letter-spacing:-.01em;margin:16px 0;color:#faf5ff;font-weight:650;min-height:29px}
-.martin-bottom{border-top:1px solid #36405b;padding-top:11px;color:#98a7be;font-size:11px}
-.martin-next{border:1px solid #675e91;background:#2e3050;color:#e7deff;border-radius:8px;padding:8px 13px;font-size:12px;font-weight:700;white-space:nowrap}
-.martin-next:hover{border-color:#c8b4ff;background:#414064}
-.martin-next:focus-visible{outline:2px solid #ddc9ff}
-@media(max-width:620px){.martin-card{padding:16px}.martin-bottom{align-items:start}.martin-bottom span{max-width:60%}.martin-heading h2{font-size:15px}.martin-quote{font-size:16px}}
-
 /* Oportunidades informativas: sin fotografías ni recomendaciones ejecutables */
 .top5-section{margin:25px 0 20px}
 .top5-section .block-head{align-items:center;margin-bottom:14px;gap:14px}
@@ -110,8 +97,7 @@
 .signals-table .pill,.signals-table .balance-alert{white-space:normal}
 .tabs::-webkit-scrollbar{height:4px}
 .tabs::-webkit-scrollbar-thumb{background:#425069;border-radius:4px}
-.market-humor{margin-top:36px;color:var(--muted)}
-.market-humor summary,.score-diagnostic summary{cursor:pointer;font-weight:650}
+.score-diagnostic summary{cursor:pointer;font-weight:650}
 .is-loading .summary .stat strong{color:transparent;min-height:33px;border-radius:5px;background:linear-gradient(100deg,#1a2939 20%,#304356 45%,#1a2939 70%);background-size:200% 100%;animation:shimmer 1.4s infinite}
 @keyframes shimmer{to{background-position:-200% 0}}
 .price-chart{margin:22px 0;padding:14px;border:1px solid #304456;border-radius:10px;min-height:90px}

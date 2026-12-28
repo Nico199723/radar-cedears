@@ -254,40 +254,6 @@ function scoreSpectrum(asset){
 }
 
 function openDetails(type,key){const x=type==='asset'?(dataset.assets||[]).find(v=>v.ticker===key):(dataset.sectors||[]).find(v=>v.sector===key);if(!x)return;selected={type,key};$('detailBody').innerHTML=detailContent(x,type);$('detailModal').showModal();loadChart(x,type);loadScoreHistory(x);const b=$('trackingButton');if(b)b.onclick=()=>{if(tracked.has(x.ticker))tracked.delete(x.ticker);else tracked.add(x.ticker);try{localStorage.setItem(storeKey,JSON.stringify([...tracked]))}catch(e){}renderHeader();renderTracked();b.textContent=tracked.has(x.ticker)?'✓ Dejar de seguir':'＋ Seguir / mi lista';};if($('goSheet'))$('goSheet').onclick=()=>{ $('detailModal').close();setTab('metodo')};}
-// Humor editorial visible; no depende del motor, precios ni datos privados.
-const martinQuotes=[
-  'Martín compró ASTS para ir a la Luna. El -40% lo dejó en el subsuelo.',
-  'Martín no promedia a la baja: está haciendo turismo por todos los pisos.',
-  'Cuando Martín dice «es una corrección sana», el broker pide certificado médico.',
-  'ASTS prometía conexión satelital. Martín terminó buscando señal en el sótano.',
-  'Su stop loss no saltó. Aparentemente pidió vacaciones sin avisar.',
-  'Martín no busca el piso: está financiando una excavación arqueológica.',
-  'El RSI de ASTS estaba sobrevendido. El optimismo de Martín, sobrecomprado.',
-  'Martín compró la ruptura. La que se rompió fue la calculadora del rendimiento.',
-  'En su diccionario HODL significa «Hoy Otra Derrota Latente».',
-  'Martín miró el MACD; el MACD vio el -40% y bajó la vista.',
-  'La tesis era espacial. El gráfico eligió minería subterránea.',
-  'Cuando Martín dijo «voy largo», nadie sabía que hablaba del tiempo de recuperación.'
-];
-let martinIndex=0;
-function showMartinQuote(index){
-  const label=$('martinQuote'),counter=$('martinCount');
-  if(!label||!counter)return;
-  martinIndex=((index%martinQuotes.length)+martinQuotes.length)%martinQuotes.length;
-  label.textContent='«'+martinQuotes[martinIndex]+'»';
-  counter.textContent=String(martinIndex+1).padStart(2,'0')+' / '+String(martinQuotes.length).padStart(2,'0');
-  counter.setAttribute('aria-label','Frase '+(martinIndex+1)+' de '+martinQuotes.length);
-}
-if($('martinNext')){
-  $('martinNext').addEventListener('click',()=>showMartinQuote(martinIndex+1));
-  showMartinQuote(0);
-  const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!reduceMotion)window.setInterval(()=>{
-    if(!document.hidden)showMartinQuote(martinIndex+1);
-  },12000);
-}
-
-
 const signedUsd=v=>(v==null?'—':(Number(v)>=0?'+':'−')+usd(Math.abs(Number(v))));
 const signedPct=v=>(v==null?'—':(Number(v)>0?'+':'')+fmt(v)+'%');
 function linePaper(points, fills=[], initial=2000){

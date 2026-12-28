@@ -1,5 +1,4 @@
-"""UI: categoría HOLD/ESPERAR y chistes visibles, sin cambiar el motor de señales."""
-import re
+"""Controles y contenido del radar."""
 import shutil
 import subprocess
 import unittest
@@ -25,23 +24,15 @@ class FrontendTests(unittest.TestCase):
         self.assertNotIn("s==='ESPERAR MACRO'", self.js)
         self.assertIn("signalLabel(s||'SIN DATOS')", self.js)
 
-    def test_martin_has_visible_static_fallback_and_multiple_quotes(self):
-        self.assertIn('<aside class="martin-card"', self.html)
-        self.assertIn('id="martinQuote"', self.html)
-        self.assertIn('id="martinNext"', self.html)
-        self.assertIn('ASTS', self.html)
-        self.assertIn('-40%', self.html)
-        quotes = re.search(r'const martinQuotes=\[(.*?)\];', self.js, re.S)
-        self.assertIsNotNone(quotes)
-        self.assertGreaterEqual(quotes.group(1).count("\n  '"), 10)
+    def test_no_market_humor_section(self):
+        self.assertNotIn('Humor de mercado', self.html)
+        self.assertNotIn('market-humor', self.html + self.css)
+        self.assertNotIn('martin-card', self.html + self.css)
 
-    def test_rotation_respects_accessibility_and_visibility(self):
-        self.assertIn('prefers-reduced-motion: reduce', self.js)
-        self.assertIn('if(!document.hidden)', self.js)
-        self.assertIn('12000', self.js)
-        self.assertIn("martinNext').addEventListener('click'", self.js)
-        self.assertIn('aria-live="off"', self.html)
-        self.assertIn('.martin-card', self.css)
+    def test_no_quote_rotation(self):
+        self.assertNotIn('martinQuotes', self.js)
+        self.assertNotIn('showMartinQuote', self.js)
+        self.assertNotIn('martinNext', self.html + self.js)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js no disponible")
     def test_javascript_has_valid_syntax(self):

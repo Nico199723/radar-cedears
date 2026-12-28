@@ -41,8 +41,8 @@ function boot({fail=false}={}){
  assert(d.querySelector('.meter span').getAttribute('style').includes('width:0%'));
  assert.equal(d.querySelector('[data-rule="entry"]').textContent,'71');
  assert.equal(d.querySelector('[data-rule="exit"]').textContent,'49');
- assert.equal(d.getElementById('martinTitle').closest('details').open,false);
- assert(d.getElementById('martinTitle').compareDocumentPosition(d.getElementById('assetRows')) & w.Node.DOCUMENT_POSITION_PRECEDING);
+ assert.equal(d.querySelector('.market-humor, .martin-card'),null);
+ assert.equal(d.querySelector('main').lastElementChild.id,'pageMetodo');
  w.radarTest.openDetails('asset','NVDA');
  assert.equal(d.querySelector('.score-label').textContent,'Score 0/100');
  assert(!d.querySelector('.score-diagnostic'));
