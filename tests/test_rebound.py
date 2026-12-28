@@ -127,13 +127,15 @@ class ReboundTests(unittest.TestCase):
         self.assertEqual(trades[0]["exit_date"],str(dates[9].date()))
         self.assertEqual(trades[0]["exit"],100.)
 
-    def test_ui_is_experimental_distinct(self):
+    def test_ui_confirms_turn_and_shows_categories(self):
         html=(ROOT/"docs/index.html").read_text()
         js=(ROOT/"docs/app.js").read_text()
         self.assertIn('data-tab="rebotes"',html)
         self.assertIn('id="reboundRows"',html)
-        self.assertIn("EXPERIMENTAL",html)
+        self.assertIn("GIRO CONFIRMADO",html)
+        self.assertIn("Bajo SMA200",js)
+        self.assertIn("Sobre SMA200",js)
         self.assertIn("renderRebounds()",js)
-        self.assertIn("j.rebounds=[]",js)
+        self.assertIn("dataset.rebounds?.includes(a.ticker)&&!stale(a)",js)
         self.assertIn("pageRebotes",js)
 if __name__=="__main__":unittest.main()

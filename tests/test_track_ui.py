@@ -24,7 +24,11 @@ class TrackUI(unittest.TestCase):
         self.assertIn("Capital inicial US$ 2.000",self.html)
         self.assertIn("simul",self.html.lower())
         self.assertIn("Sin operaciones",self.html)
-        self.assertIn("'./paper.json?refresh='",self.js)
+        self.assertIn("readJson('./paper.json')",self.js)
+        self.assertIn("Promise.allSettled",self.js)
+        self.assertIn("file+'?t='+Date.now()",self.js)
+        self.assertIn("controller.abort(),10000",self.js)
+        self.assertIn("cache:'no-store'",self.js)
         self.assertIn("j.is_simulated!==true",self.js)
 
     def test_pages_waits_for_artifact_and_retries_without_reupload(self):

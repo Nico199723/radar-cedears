@@ -3,12 +3,12 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const html=fs.readFileSync('docs/index.html','utf8'),source=fs.readFileSync('docs/app.js','utf8');
 const now=new Date().toISOString(),today=now.slice(0,10);
-const nvda={ticker:'NVDA',usa:'NVDA',sector:'Semiconductores',signal:'HOLD / ESPERAR',tone:'hold',score_decision:0,
- data:{score:4,rank_score:90,rank_score_signal:88,price:125.5,date:today,ma21:124,rsi14d:45,macd_hist_d:-.1,rank_penalty:5,rank_penalty_reasons:['Prueba'],invalid_usd:120,target_2r:129,target_3r:999},reasons:['Prueba']};
+const nvda={ticker:'NVDA',usa:'NVDA',sector:'Semiconductores',signal:'HOLD / ESPERAR',tone:'hold',score_decision:0,fresh:true,last_at:now,liquid:true,
+ data:{score:4,rank_score:90,rank_score_signal:88,price:125.5,date:today,ma21:124,rsi14d:45,macd_hist_d:-.1,rank_penalty:5,rank_penalty_reasons:['Prueba'],invalid_usd:120,target_usd:129},reasons:['Prueba']};
 const other={...nvda,ticker:'AMD',usa:'AMD',score_decision:10,data:{...nvda.data,score:99,rank_score:1}};
-const fixture={meta:{generated_at_utc:now,generated_at_ar:now,universe_size:2,mapped_us:2,download_coverage:100,
- rules:{thresholds:{watch:61,buy:71,priority:76},policy_prudent:{max_position_usd:123,reserve_pct:69,stop_pct:5,max_positions:3}}},
- assets:[nvda,other],sectors:[{...nvda,sector:'Semiconductores',proxy:'SMH'}],top5:[{...nvda.data,ticker:'NVDA',usa:'NVDA',signal:nvda.signal}],rebounds:[],macro:{state:'FAVORABLE'}};
+const fixture={meta:{snapshot_id:'build-1',generated_at_utc:now,generated_at_ar:now,universe_size:2,mapped_us:2,download_coverage:100,
+ rules:{family_caps:{tendencia:40},entry:71,exit:49,stale_hours:36,earnings_sessions:5}},
+ assets:[nvda,other],sectors:[{...nvda,sector:'Semiconductores',proxy:'SMH'}],top5:['NVDA'],rebounds:[],macro:{state:'FAVORABLE'}};
 const chart={d:['2026-11-18','2026-11-19','2026-11-20'],c:[125,126,130],m21:[124,125,126],m50:[122,123,124],m200:[null,121,122]};
 const response=x=>({ok:true,json:async()=>structuredClone(x)});
 const tick=()=>new Promise(r=>setTimeout(r,0));
@@ -32,31 +32,31 @@ function boot({fail=false}={}){
  assert(d.body.classList.contains('is-loading'));assert(d.getElementById('assetRows').textContent.includes('Cargando señales'));
  resolveData();await tick();await tick();
  assert(!d.body.classList.contains('is-loading'));assert.equal(d.querySelector('main').getAttribute('aria-busy'),'false');
- assert.equal(d.querySelectorAll('.signals-table thead th').length,9);
+ assert.equal(d.querySelectorAll('.signals-table thead th').length,11);
  assert.equal(d.querySelector('#assetRows tr').dataset.ticker,'AMD');
  assert.equal(d.querySelector('#assetRows tr[data-ticker="NVDA"] .score').textContent,'0');
  assert(d.getElementById('watchRows').textContent.includes('Score 0/100'));
  assert.equal(d.querySelector('.top5-score').textContent,'0/100');
  assert.equal(d.querySelector('.sector-score').textContent,'0/100');
  assert(d.querySelector('.meter span').getAttribute('style').includes('width:0%'));
- assert.equal(d.querySelector('[data-rule="thresholds.buy"]').textContent,'71');
- assert.equal(d.querySelector('[data-rule="policy_prudent.reserve_pct"]').textContent,'69');
+ assert.equal(d.querySelector('[data-rule="entry"]').textContent,'71');
+ assert.equal(d.querySelector('[data-rule="exit"]').textContent,'49');
  assert.equal(d.getElementById('martinTitle').closest('details').open,false);
  assert(d.getElementById('martinTitle').compareDocumentPosition(d.getElementById('assetRows')) & w.Node.DOCUMENT_POSITION_PRECEDING);
  w.radarTest.openDetails('asset','NVDA');
  assert.equal(d.querySelector('.score-label').textContent,'Score 0/100');
- assert.equal(d.querySelector('.score-diagnostic').open,false);
- assert(d.querySelector('.score-diagnostic').textContent.includes('anterior: 4'));
+ assert(!d.querySelector('.score-diagnostic'));
+ assert(d.querySelector('.families').textContent.includes('tendencia'));
  assert(d.getElementById('priceChart').textContent.includes('Cargando gráfico'));
- assert(requests[0].url.startsWith('./charts/NVDA.json?v='));
+ assert(requests[0].url.startsWith('./charts/NVDA.json?t='));
  w.radarTest.openDetails('sector','Semiconductores');
- assert(requests[1].url.startsWith('./charts/SMH.json?v='));
+ assert(requests[1].url.startsWith('./charts/SMH.json?t='));
  requests[0].resolve(response(chart));await tick();
  assert(!d.querySelector('#priceChart svg'),'old response must not overwrite the new card');
  requests[1].resolve(response(chart));await tick();
  assert(d.querySelector('#priceChart svg'));
  assert(d.getElementById('priceChart').textContent.includes('US$ '));
- assert(d.querySelector('[data-level="target_2r"]'));
+ assert(d.querySelector('[data-level="target_usd"]'));
  assert(!d.querySelector('[data-level="target_3r"]'));
  const target=d.querySelector('[data-chart-tip]');target.dispatchEvent(new w.Event('mouseenter'));
  assert(d.querySelector('.chart-tooltip').textContent.includes('SMA200'));
@@ -69,11 +69,11 @@ function boot({fail=false}={}){
  const trackedCode=source.slice(source.indexOf('function renderTracked'),source.indexOf('function detailContent'));
  assert(!/data\??\.score\b/.test(trackedCode));
  assert.equal(w.radarTest.visibleScore({score_decision:0,data:{rank_score:99}}),0);
- assert.equal(w.radarTest.visibleScore({data:{rank_score:12,score:4}}),12);
+ assert.equal(w.radarTest.visibleScore({data:{rank_score:12,score:4}}),null);
  const history={points:[{date:'2026-11-24',score:4,version:'v1',signal:'HOLD'},{date:'2026-11-25',score:0,version:'v1',signal:'HOLD'}]};
  const scoreHost=()=>d.getElementById('scoreHistory');
  w.radarTest.loadScoreHistory({score_history_file:'assets-NVDA.json'});
- assert(requests[3].url.startsWith('./scores/assets-NVDA.json?v='));
+ assert(requests[3].url.startsWith('./scores/assets-NVDA.json?t='));
  w.radarTest.openDetails('asset','AMD');
  requests[3].resolve(response(history));await tick();
  assert(!scoreHost().querySelector('svg'),'stale history must not overwrite another asset');
@@ -100,7 +100,7 @@ function boot({fail=false}={}){
  d.getElementById('searchInput').value='NVDA';
  const newer=structuredClone(fixture);newer.meta.snapshot_id='build-2';newer.assets[0].score_decision=12;
  let paperCut='build-1',failRefresh=false;
- w.fetch=async url=>{if(failRefresh)throw new Error('offline');return response(url.startsWith('./data.json')?newer:{snapshot_id:paperCut,is_simulated:true,initial_capital_usd:2000});};
+ w.fetch=async url=>{if(failRefresh)throw new Error('offline');return response(url.startsWith('./data.json')?newer:{snapshot_id:paperCut,is_simulated:true,initial_capital:2000,equity:2000,cash:2000,positions:[],pending_orders:[],equity_history:[],fills:[],closed_trades:[]});};
  await w.radarTest.load({silent:true});
  assert.equal(d.querySelector('#assetRows tr[data-ticker="NVDA"] .score').textContent,'0');
  assert(d.getElementById('refreshStatus').textContent.includes('cortes distintos'));
@@ -114,11 +114,28 @@ function boot({fail=false}={}){
  assert.equal(d.querySelector('#assetRows .score').textContent,'12');
  assert(d.getElementById('refreshStatus').textContent.includes('offline'));
  assert(!d.body.classList.contains('is-loading'));
+ assert(!d.getElementById('refreshButton').disabled);
+ const partial=structuredClone(newer);partial.assets[0].score_decision=74;partial.meta.snapshot_id='build-3';
+ w.fetch=async (url,options)=>{
+  assert.equal(options.cache,'no-store');assert(options.signal);assert(url.includes('?t='));
+  if(url.startsWith('./paper.json'))throw new Error('cartera sin red');
+  return response(partial);
+ };
+ await w.radarTest.load();
+ assert.equal(d.querySelector('#assetRows .score').textContent,'74');
+ assert(d.getElementById('watchRows').textContent.includes('Score 74/100'));
+ assert(d.getElementById('paperStatus').textContent.includes('difiere'));
+ assert(!d.getElementById('refreshButton').disabled);
+ partial.assets[0].last_at='2020-01-02T20:00:00Z';
+ await w.radarTest.load();
+ assert(d.getElementById('assetRows').textContent.includes('DESACTUALIZADO'));
+ assert(!d.getElementById('top5Cards').querySelector('[data-top5]'));
  const slots=w.radarTest.scheduledSlots;
- assert.equal(new Date(slots(new Date('2026-11-30T13:29:59Z')).next).toISOString(),'2026-11-30T22:00:00.000Z');
- assert.equal(new Date(slots(new Date('2026-11-30T13:30:00Z')).next).toISOString(),'2026-11-30T22:00:00.000Z');
- assert.equal(new Date(slots(new Date('2026-11-27T22:00:00Z')).next).toISOString(),'2026-11-30T22:00:00.000Z');
- assert.equal(new Date(slots(new Date('2026-11-29T15:00:00Z')).next).toISOString(),'2026-11-30T22:00:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-30T16:03:00Z')).next).toISOString(),'2026-11-30T21:05:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-30T13:29:59Z')).next).toISOString(),'2026-11-30T16:03:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-30T13:30:00Z')).next).toISOString(),'2026-11-30T16:03:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-27T22:00:00Z')).next).toISOString(),'2026-11-30T16:03:00.000Z');
+ assert.equal(new Date(slots(new Date('2026-11-29T15:00:00Z')).next).toISOString(),'2026-11-30T16:03:00.000Z');
  assert.deepEqual(errors,[]);dom.window.close();
  const failed=boot({fail:true});failed.resolveData();await tick();await tick();
  assert(!failed.w.document.body.classList.contains('is-loading'));

@@ -66,8 +66,8 @@ const render=x=>{ctx.x=x;return vm.runInContext('eventHtml(x)',ctx)};
 assert(render({earnings:{date:'2099-01-01',days_until:90,source:'Nasdaq <x>'}}).includes('2099'));
 assert(!render({earnings:{date:'2099-01-01',days_until:90,source:'Nasdaq <x>'}}).includes('<x>'));
 assert(!render({earnings:{date:'2001-01-01',days_until:1}}).includes('2001'));
-assert(render({earnings_status:'ETF · SIN BALANCES'}).includes('>ETF<'));
-assert(render({earnings_status:'SIN FECHA PUBLICADA'}).includes('>s/f<'));
-assert(render({earnings_status:'FECHA NO CONSULTADA'}).includes('no consultada'));
+assert(render({earnings_is_etf:true}).includes('>ETF<'));
+assert(render({earnings:null}).includes('>Sin dato<'));
+assert(render({earnings:null}).includes('Fecha no verificada'));
 '''
         subprocess.run(['node','-e',js],cwd=root,check=True,capture_output=True,text=True)

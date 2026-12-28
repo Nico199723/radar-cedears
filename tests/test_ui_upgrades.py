@@ -26,13 +26,13 @@ class UIUpgradeTests(unittest.TestCase):
         self.assertIn("<th>Balance</th>",self.html)
         self.assertIn('eventHtml(x)',self.js)
         self.assertIn("Fecha no verificada",self.js)
-        self.assertIn("Fuente: ",self.js)
+        self.assertIn("Fuente · ",self.js)
         self.assertIn("Nasdaq y Yahoo Finance",self.js)
         self.assertIn(".balance-alert.urgent",self.css)
 
     def test_stale_data_blocks_top5_too(self):
-        self.assertIn("j.top5=[];",self.js)
-        self.assertIn("const batchStale=",self.js)
+        self.assertIn("filter(x=>x&&!stale(x))",self.js)
+        self.assertIn("const stale=x=>",self.js)
 
     def test_macro_risk_is_passed_to_portfolio_only(self):
         self.assertIn("macro=macro_policy",self.updater)
