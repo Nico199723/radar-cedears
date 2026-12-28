@@ -1,17 +1,12 @@
-# RADAR CEDEARs — listo para GitHub Pages
+# Radar CEDEARs
 
-**Actualización programada de lunes a viernes a las 19 h de Argentina.** Las señales usan precios en USD del subyacente de EE. UU. El radar técnico funciona sin clave. La sección [Liquidez](https://nico199723.github.io/radar-cedears/liquidez/) usa `FRED_API_KEY` para el modelo macro. Consultá la [guía de configuración, fuentes, fórmulas y carga manual](LIQUIDEZ.md).
+[Abrir el radar](https://nico199723.github.io/radar-cedears/) · [Metodología v3, parámetros y pruebas](RADAR_V3.md) · [Ver actualizaciones](https://github.com/Nico199723/radar-cedears/actions/workflows/actualizar.yml)
 
-## Qué vas a tener
+El radar usa precios ajustados en USD del subyacente estadounidense. Un solo motor genera el puntaje, la señal y el tamaño relativo. La cartera ficticia parte de US$ 2.000 y conserva su historial. Mi lista guarda los tickers en el navegador. No se envían órdenes a brokers.
 
-- 271 instrumentos de un **catálogo curado** extraído del Dashboard de Cartera 2026, distribuidos en 17 sectores. **No es todavía la lista oficial completa de BYMA** (Caja de Valores indica más de 400). Al incorporarlos, se debe verificar el ticker de origen antes de permitir señales.
-- 254 tickers con **mapeo candidato** a EE. UU. (que no garantiza histórico). El resto aparece **sin subyacente USA**, no se usa un ticker local por parecido.
-- Cierres diarios USA en USD; SMA20/50/200, RSI14 diario, RSI21 semanal y mensual, MACD 12/26/9 diario y 6/13/5 semanal y mensual, ADX, ROC20 y volatilidad.
-- Semáforo técnico: **COMPRA CONDICIONAL, VIGILAR COMPRA, MANTENER/ESPERAR, ESPERAR, REDUCIR/EVITAR y SALIR/EVITAR**, con invalidación y objetivos hipotéticos de 2R/3R cuando corresponda.
-- Filtro de mercado SPY/QQQ/VIX. Si el mercado no habilita compras o faltan datos, no presenta nuevas compras.
-- Watchlist local en el navegador. No se publican datos personales, saldos, PPC, cantidad de CEDEARs ni acceso a brokers.
+Los horarios previstos son **13:03 y 18:05 de Argentina** de lunes a viernes. El botón Actualizar relee los JSON de GitHub Pages. La hora de los datos puede diferir de la hora de publicación. El cron depende de la cola de GitHub.
 
-**Límite honesto:** los 271 códigos no están cotejados uno a uno con la última planilla oficial de BYMA, y el sitio **no valida** ratio, liquidez, spread, resultados trimestrales o valuación fundamental. Es un primer filtro técnico, no un sistema autónomo de recomendaciones ejecutables. La fuente Yahoo Finance vía `yfinance` es gratuita pero **no oficial** y puede fallar. Si falla una ejecución, sigue publicada la anterior pero las señales quedan bloqueadas por antigüedad.
+El catálogo de 271 instrumentos incluye 254 mapeos a EE. UU. Son referencias para estudiar. Antes de operar comprobá emisión, ratio, liquidez y spread en BYMA. La sección [Liquidez](https://nico199723.github.io/radar-cedears/liquidez/) tiene su propia [guía de fuentes y configuración de FRED_API_KEY](LIQUIDEZ.md). El radar técnico funciona sin clave de mercado.
 
 ## Paso a paso para publicarlo en GitHub — sin programar
 
@@ -51,10 +46,11 @@ El archivo `.github/workflows/actualizar.yml` contiene:
 
 ```yaml
 schedule:
-  - cron: "0 22 * * 1-5"
+  - cron: "3 16 * * 1-5"
+  - cron: "5 21 * * 1-5"
 ```
 
-- El cron corre a las 22 UTC (19 h de Argentina), de lunes a viernes. Cada ficha identifica el último cierre disponible. El mismo despliegue incluye los JSON de liquidez y consulta las series semanales desde el viernes.
+- Los inicios están previstos a las 13:03 y 18:05 de Argentina, de lunes a viernes. Cada ficha identifica el último cierre disponible. El mismo despliegue incluye los JSON de liquidez y consulta las series semanales desde el viernes.
 - GitHub puede demorar o no ejecutar un evento programado; las señales **se suspenden** en la interfaz si la publicación es antigua.
 - Los workflows programados de repositorios públicos pueden desactivarse después de 60 días sin actividad. Si deja de actualizar, abrí **Actions**, revisá el estado y volvé a activar el workflow.
 
@@ -71,22 +67,3 @@ schedule:
 | Ratio o disponibilidad CEDEAR | Verificar en [BYMA oficial](https://www.byma.com.ar/productos/productos-financieros/cedears) y [Caja de Valores](https://cajadevalores.com.ar/Servicios/Cedears). |
 | Quiero agregar más acciones | Editar `config/universo.csv` en GitHub (botón lápiz). Agregar una fila con sector y un ticker **verdaderamente negociado en EE.UU., USD**, o dejar subyacente en blanco si no lo hay. Al guardar, se ejecuta de nuevo. |
 
-## Estructura de archivos
-
-```
-.github/workflows/actualizar.yml  # automatización + publicación GitHub Pages
-config/universo.csv               # lista editable de CEDEARs y mapeos USA
-scripts/actualizar.py             # RSI, MACD, tendencias, score, señales
-site: docs/index.html             # página
-      docs/style.css              # diseño
-      docs/app.js                 # filtros, sectores y fichas
-      docs/data.json              # datos iniciales sin precios inventados
-requirements.txt                  # librerías Python
-tests/test_radar.py               # tests offline
-```
-
-## Alcance y riesgos
-
-`HECHO` = último cierre USD y métricas descargadas; `INTERPRETACIÓN` = score y reglas técnicas; `ESCENARIO` = nivel de entrada/invalidez/objetivo teórico. **No hay confirmación 4H**, ni Koncorde, ni verificación automatizada de fundamentales, ratios o noticias. La etiqueta «SALIR / EVITAR» no conoce tu precio promedio; vos definís la ejecución y tamaño. Para opciones GGAL rigen reglas independientes y este sitio no opera opciones.
-
-**Fuentes útiles:** https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site · https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax · https://www.byma.com.ar/productos/productos-financieros/cedears

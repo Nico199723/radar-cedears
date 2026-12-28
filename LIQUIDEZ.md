@@ -13,7 +13,7 @@ Entrá en **Liquidez** desde las pestañas del radar. **Índices** usa el mismo 
 
 ## Qué se actualiza
 
-El mismo flujo publica todo `docs/` en una sola operación. El cron `0 22 * * 1-5` apunta a las 19 h de Argentina de lunes a viernes. GitHub puede iniciar la corrida más tarde. En la primera corrida, al vencer la caché o si falta una serie se pide el histórico. Desde el viernes se renuevan una vez por semana las series semanales y se comprueba si ya cambió el dato mensual. Los cambios en los archivos de carga también disparan la actualización. Los cambios fijos de moneda se descargan una sola vez por fecha de referencia.
+El mismo flujo publica todo `docs/` en una sola operación. Los horarios `3 16 * * 1-5` y `5 21 * * 1-5` corresponden a las 13:03 y 18:05 de Argentina de lunes a viernes. GitHub puede iniciar la corrida más tarde. En la primera corrida, al vencer la caché o si falta una serie se pide el histórico. Desde el viernes se renuevan una vez por semana las series semanales y se comprueba si ya cambió el dato mensual. Los cambios en los archivos de carga también disparan la actualización. Los cambios fijos de moneda se descargan una sola vez por fecha de referencia.
 
 | Ruta | Para qué sirve |
 | --- | --- |
