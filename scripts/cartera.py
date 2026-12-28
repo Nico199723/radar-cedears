@@ -1,9 +1,10 @@
 """Un libro de caja. Una sola posición por subyacente. Las órdenes nacen al cierre."""
 from copy import deepcopy
 import math
+from statistics import mean
 import pandas as pd
 
-from espectro import CFG, costs
+from espectro import CFG, TYPES, costs
 from paper_sim import check_ledger
 
 
@@ -239,7 +240,7 @@ def process(ledger,frames,assets,factor,calendar,observed_at,live_day=None,quote
                 s["cancelled"].extend({**o,"cancel_reason":"Sin corrida observada"} for o in s["orders"])
                 s["orders"]=[]
             settle(s,frames,day,calendar[i-1],calendar,cfg)
-    if latest>s["last_signal_session"]:
+    if latest>s["last_signal_session"] or (ledger.get("execution_mode") and not ledger.get("engine")):
         plan(s,assets,latest,factor,cfg)
     if live_day and quotes and cfg["execution"]=="observed" and calendar[calendar.index(live_day)-1]==latest:
         settle(s,frames,live_day,latest,calendar,cfg,quotes)
@@ -274,7 +275,14 @@ def summary(s,frames,live_day=None,cfg=CFG):
         if x["kind"]=="anterior":
             x.update(action="COMPRA" if x["action"].startswith("COMPRA") else "VENTA", reason="Versión anterior")
     latest=curve[-1]
-    return dict(is_simulated=True,initial_capital=start,cash=s["cash"],equity=total,positions=pos,fills=fills,
+    by_kind=[]
+    for kind in TYPES:
+        cases=[x for x in trades if x["kind"]==kind and not x["hedge"] and x.get("r") is not None]
+        if len(cases)>=cfg["min_cases"]:
+            by_kind.append(dict(kind=kind,count=len(cases),r=mean(x["r"] for x in cases),
+                                hit=100*mean(x["pnl_usd"]>0 for x in cases),
+                                net=mean(x["return_pct"] for x in cases)))
+    return dict(by_kind=by_kind,is_simulated=True,initial_capital=start,cash=s["cash"],equity=total,positions=pos,fills=fills,
          closed_trades=trades,pending_orders=s["orders"],equity_history=curve,
          observed_at=s["observed_at"],valuation_session=s["last_session"],execution_mode=s["execution_mode"],
          last_session=s["last_session"],unpriced_symbols=[p["usa"] for p in pos if p["last_mark_day"]<(live_day or s["last_session"])],

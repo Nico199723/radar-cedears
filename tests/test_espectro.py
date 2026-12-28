@@ -57,3 +57,34 @@ class Spectrum(unittest.TestCase):
         self.assertEqual(summarize(rows*29),[])
         self.assertEqual(summarize(rows*30)[0]["count"],30)
         self.assertFalse(list(events(f,p.drop(p.index[-5]),p)))
+
+    def test_oversold_needs_turn_and_size_depends_on_sma200(self):
+        for base,weak in [(50,True),(110,False)]:
+            p=sample()
+            p.iloc[:,:4]=100.
+            p.iloc[-45:-15,:4]=base+20.
+            for n in range(14):
+                p.iloc[-15+n,:4]=base+18-n
+            p.iloc[-1,:4]=base+6.
+            p.High+=.2
+            p.Low-=.2
+            f=indicators(p,p.Close)
+            self.assertFalse(f.rebound.iloc[-2])
+            self.assertTrue(f.rebound.iloc[-1])
+            self.assertEqual(f.weak.iloc[-1],weak)
+            decision=decide(clean_row(f.iloc[-1]),{"sessions":10})
+            self.assertEqual(decision["max_hold"],5 if weak else None)
+            self.assertEqual(decision["size_factor"],.35 if weak else .65)
+            self.assertAlmostEqual(decision["stop_distance"],f.atr14.iloc[-1]*(1.25 if weak else 2),places=4)
+            self.assertEqual(decision["entry"],decision["score_decision"]>=70)
+            self.assertFalse(indicators(p,p.Close,False).rebound.any())
+
+    def test_extension_keeps_attractiveness(self):
+        p=sample()
+        f=indicators(p,p.Close)
+        a=clean_row(f[f.extended & (f.score>=70)].iloc[-1])
+        result=decide(a,{"sessions":7})
+        self.assertEqual(result['score_decision'],a['score'])
+        self.assertEqual(result['signal'],'ESPERAR RETROCESO')
+        self.assertEqual(result['size_factor'],.5)
+        self.assertFalse(result['entry'])

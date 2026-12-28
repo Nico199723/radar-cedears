@@ -76,3 +76,29 @@ class Simulation(unittest.TestCase):
         self.assertLess(p['hedge_pnl'],0)
         self.assertGreater(p['turnover_pct'],0)
         self.assertTrue(p['positions'][0]['hedge'])
+
+    def test_closed_kinds_need_thirty_comparable_trades(self):
+        s=run(self.book,2)
+        frames={'SPY':pd.DataFrame(dict(Close=100.),index=pd.to_datetime(D))}
+        s["closed_trades"]=[dict(usa="AAA",kind="rebote",r=-1.2,return_pct=-2,pnl_usd=-1)]*29
+        s["closed_trades"].append(dict(usa="SH",kind="rebote",r=2,return_pct=4,pnl_usd=2))
+        self.assertEqual(summary(s,frames)['by_kind'],[])
+        s["closed_trades"].append(s["closed_trades"][0])
+        self.assertEqual(summary(s,frames)['by_kind'][0]["count"],30)
+
+    def test_rebound_expiry_and_no_shortcut(self):
+        a=dict(row(),kind='rebote',max_hold=2)
+        s=run(self.book,2,[a])
+        s=run(s,3,[a])
+        s=run(s,4,[a])
+        self.assertFalse(s["orders"])
+        s=run(s,5,[a])
+        self.assertEqual(s['orders'][0]['side'],'SELL')
+        s=run(s,6)
+        self.assertEqual(s['closed_trades'][0]['reason'],'Plazo de rebote agotado')
+
+    def test_last_closing_signal_once_on_migration(self):
+        self.book["execution_mode"]="paper-daily-v2"
+        s=run(run(self.book,1,[row()]),1,[row()])
+        self.assertEqual(len(s['orders']),1)
+        self.assertFalse(s["fills"])

@@ -78,7 +78,7 @@ function renderAssets(){const q=$('searchInput').value.toLowerCase().trim(),sect
    return `<tr tabindex="0" data-ticker="${esc(x.ticker)}">
    <td>${esc(x.ticker)}<span class="ticker-sub">${esc(x.usa||'Sin mapeo')} · ${esc(x.sector)}</span></td>
    <td>${barScore(x)}</td>
-   <td>${action(x)}<small>${x.entry&&!stale(x)?esc(x.kind)+' · '+sizing(x):d.extended?'Esperar retroceso':''}</small></td>
+   <td>${action(x)}<small>${x.entry&&!stale(x)?esc(x.kind)+' · '+sizing(x):d.extended&&!stale(x)?'Al volver · '+sizing(x):''}</small></td>
    <td>${usd(d.price)}${x.quote?'<small class="tentative">'+usd(x.quote.price)+' provisorio</small>':''}</td>
    <td>${atrLabel(d.dist21_atr)}<small>${usd(d.ma21)}${d.sma21_age==null?'':' · '+fmt(d.sma21_age)+' r'}</small></td>
    <td>${fmt(d.rsi14d)}<small>${fmt(d.macd_hist_d)}</small></td><td>${eventHtml(x)}</td>
@@ -146,10 +146,13 @@ function detailContent(x,type){
  ${metric('RSI · D / S / M',[d.rsi14d,d.rsi21w,d.rsi21m].map(fmt).join(' / '))}
  ${metric('MACD hist. · D / S / M',[d.macd_hist_d,d.macd_hist_w,d.macd_hist_m].map(fmt).join(' / '))}
  ${metric('Estocástico · ADX14',fmt(d.stoch)+' · '+fmt(d.adx14))}
+ ${metric('Pendiente SMA21 · 3 r',atrLabel(d.slope21_atr))}
+ ${metric('Cambio RSI · MACD en 3 r',fmt(d.delta_rsi)+' · '+fmt(d.delta_macd))}
+ ${metric('RS vs QQQ · 20 r',signedPct(d.rs_qqq20))}
  ${metric('RVOL20 · RS vs SPY',fmt(d.rvol20)+'× · '+signedPct(d.rs_spy20))}
  </div>
  <div class="detail-section"><h3>Escenario al precio de cierre</h3>
- <p>${x.entry&&!stale(x)?esc(x.kind)+' · '+sizing(x)+' del riesgo base antes de aplicar la macro.':'Niveles de referencia para estudiar.'} La simulación ajusta el stop y el objetivo al precio de ejecución.</p>
+ <p>${x.entry&&!stale(x)?esc(x.kind)+' · '+sizing(x)+' del riesgo base antes de aplicar la macro.':d.extended?'Tamaño al primer retroceso · '+sizing(x)+' del riesgo base.':'Niveles de referencia para estudiar.'} La simulación ajusta el stop y el objetivo al precio de ejecución.</p>
  <div class="detail-metrics">${metric('ATR14',usd(d.atr14))}${metric('Stop inicial',usd(d.invalid_usd))}${metric('Objetivo · '+fmt(x.tp_r)+' R',usd(d.target_usd))}${metric('Beta · 63 ruedas',fmt(d.beta))}</div>
  ${isAsset?`<p>Volumen local · ${localLabel(x)} al ${day(x.local?.date)} · ${x.liquid?'Dentro del universo simulado':'Volumen insuficiente o sin verificar'}</p>
  <p>Balance · ${eventHtml(x)} ${esc(x.earnings?.source||'')} ${esc(x.earnings?.time_label||'')}</p>`:''}
@@ -380,6 +383,8 @@ function renderPaper(){
   kpi('Resultado principal',signed(p.core_pnl),'Sin cobertura')+kpi('Cobertura',signed(p.hedge_pnl),'Realizado y abierto')+
   kpi('Rotación bruta',fmt(p.turnover_pct)+'%','Compras + ventas / capital inicial')+kpi('Costos simulados',cash(p.costs),'Acumulados desde v3');
  $('paperCosts').textContent='Desde el '+day(p.since)+' · Comisiones '+cash(p.charges?.commission)+' · Spread estimado '+cash(p.charges?.spread)+' · Deslizamiento '+cash(p.charges?.slippage)+'. Cantidades equivalentes del subyacente en USD.';
+ const groups=(p.by_kind||[]).filter(x=>x.count>=Math.max(30,ruleValue('min_cases')||30));
+ $('tradeStats').textContent=groups.length?groups.map(x=>x.kind+' · '+x.count+' cierres · '+fmt(x.hit)+'% aciertos · '+signedPct(x.net)+' medio · '+fmt(x.r)+' R').join(' | '):'Se muestra cada estrategia al alcanzar 30 cierres comparables.';
  $('paperPending').innerHTML=(p.pending_orders||[]).map(x=>`<tr><td>${day(x.issued_day)}</td><td>${esc(x.ticker)}</td><td>${x.side==='BUY'?'COMPRA':'VENTA'} · ${tag(x)}</td><td>${esc(x.reason)}</td></tr>`).join('')||no(4,'Sin órdenes pendientes.');
  $('paperPositions').innerHTML=positions.map(x=>`<tr><td>${esc(x.ticker)}<small>${tag(x)}</small></td>
   <td>${precise(x.shares)}</td><td>${cash(x.spent/x.shares)}<small>Costo ${cash(x.spent)}</small></td><td>${cash(x.last_mark)}<small>${day(x.last_mark_day)}</small></td>
